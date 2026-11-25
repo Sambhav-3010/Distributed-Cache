@@ -19,7 +19,16 @@ describe("Cache routes", () => {
       capacity: 2,
       defaultTtlSeconds: 300,
       evictionPolicy: "LRU",
-      onEviction: () => metrics.recordEviction(),
+      onEviction: () => {
+        metrics.recordEviction();
+        events.add({
+          eventType: "CACHE_EVICTION",
+          source: "cache-node:node-test",
+          nodeId: "node-test",
+          message: "Entry evicted because the cache reached capacity",
+          attributes: { policy: "LRU" },
+        });
+      },
       onExpiration: () => metrics.recordExpiration(),
     });
     app = createApp({
@@ -128,6 +137,29 @@ describe("Cache routes", () => {
     assert.equal(metricsResponse.body.metrics.entries, 2);
     assert.equal(metricsResponse.body.metrics.evictionsTotal, 1);
     assert.equal(metricsResponse.body.metrics.putsTotal, 3);
+    assert.equal(metricsResponse.body.metrics.requestsByOperation.put.stored, 3);
+    assert.equal(metricsResponse.body.metrics.errorRate, 0);
+
+    const eventsResponse = await request(app).get(
+      "/api/v1/events?type=CACHE_EVICTION",
+    );
+    assert.equal(eventsResponse.status, 200);
+    assert.equal(eventsResponse.body.events.length, 1);
+    assert.equal(eventsResponse.body.events[0].eventType, "CACHE_EVICTION");
+  });
+
+  test("reports hit and miss rates from real traffic", async () => {
+    cacheService.put("present", "value");
+
+    await request(app).get("/api/v1/cache/present");
+    await request(app).get("/api/v1/cache/missing");
+
+    const response = await request(app).get("/api/v1/metrics");
+
+    assert.equal(response.body.metrics.hitsTotal, 1);
+    assert.equal(response.body.metrics.missesTotal, 1);
+    assert.equal(response.body.metrics.hitRate, 50);
+    assert.equal(response.body.metrics.missRate, 50);
   });
 
   test("handles parallel HTTP writes", async () => {

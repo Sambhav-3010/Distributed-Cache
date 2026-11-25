@@ -38,6 +38,19 @@ export const config = {
   failureThreshold: integerFromEnv("NODE_FAILURE_THRESHOLD", 3),
   routerTimeoutMs: integerFromEnv("ROUTER_TIMEOUT_MS", 3000),
   eventLimit: integerFromEnv("EVENT_HISTORY_LIMIT", 500),
+  eventStreamPollMs: integerFromEnv("EVENT_STREAM_POLL_MS", 2000),
+  alertIntervalMs: integerFromEnv("ALERT_INTERVAL_MS", 10000),
+  alertThresholds: {
+    minSamples: integerFromEnv("ALERT_MIN_SAMPLES", 20),
+    minHitRatePercent: integerFromEnv("ALERT_MIN_HIT_RATE_PERCENT", 50),
+    maxP95LatencyMs: integerFromEnv("ALERT_MAX_P95_LATENCY_MS", 100),
+    sustainedSamples: integerFromEnv("ALERT_SUSTAINED_SAMPLES", 3),
+    evictionSpikeCount: integerFromEnv("ALERT_EVICTION_SPIKE_COUNT", 50),
+    rateLimitRejectionSpikeCount: integerFromEnv(
+      "ALERT_RATE_LIMIT_REJECTION_SPIKE_COUNT",
+      20,
+    ),
+  },
   corsOrigin: process.env.CORS_ORIGIN ?? "*",
   rateLimit: {
     capacity: integerFromEnv("RATE_LIMIT_CAPACITY", 60),

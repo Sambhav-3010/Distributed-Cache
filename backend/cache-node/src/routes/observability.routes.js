@@ -44,5 +44,27 @@ export function createObservabilityRouter({
     });
   });
 
+  router.get("/events/stream", (req, res) => {
+    res.setHeader("content-type", "text/event-stream");
+    res.setHeader("cache-control", "no-cache, no-transform");
+    res.setHeader("connection", "keep-alive");
+    res.flushHeaders();
+    res.write(`retry: 3000\n\n`);
+
+    const unsubscribe = events.subscribe((event) => {
+      res.write(`id: ${event.eventId}\ndata: ${JSON.stringify(event)}\n\n`);
+    });
+    const heartbeat = setInterval(() => {
+      res.write(`: keepalive\n\n`);
+    }, 15000);
+    heartbeat.unref();
+
+    req.on("close", () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+      res.end();
+    });
+  });
+
   return router;
 }

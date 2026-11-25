@@ -78,8 +78,9 @@ npm test
 | `GET` | `/health` | Plain-text liveness check |
 | `GET` | `/actuator/health` | JSON health status |
 | `GET` | `/api/v1/status` | Node, cache and metrics status |
-| `GET` | `/api/v1/metrics` | Node metrics |
-| `GET` | `/api/v1/events` | Recent node events |
+| `GET` | `/api/v1/metrics` | Node counters, rates and latency summary |
+| `GET` | `/api/v1/events` | Recent bounded, sanitized node events |
+| `GET` | `/api/v1/events/stream` | Server-sent event stream for live events |
 
 ```bash
 curl -X PUT "http://localhost:8001/api/v1/cache/user:101" \
@@ -97,11 +98,31 @@ return `400`.
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/v1/cluster/status` | Node health and cluster status |
-| `GET` | `/api/v1/cluster/metrics` | Aggregated metrics |
+| `GET` | `/api/v1/nodes/:nodeId/metrics` | Last observed metrics for one node |
+| `GET` | `/api/v1/nodes/:nodeId/health` | Last observed health for one node |
+| `GET` | `/api/v1/cluster/metrics` | Aggregated metrics, rates and per-node route stats |
 | `GET` | `/api/v1/cluster/events` | Merged cluster events |
+| `GET` | `/api/v1/cluster/events/stream` | Live merged cluster event stream |
+| `GET` | `/api/v1/ai/evidence` | Observed evidence package for AI investigations |
 | `GET` | `/api/v1/rate-limits/status` | Token-bucket policy and state |
 | `GET` | `/api/v1/rate-limits/metrics` | Allowed/rejected counters |
 | `PUT` | `/api/v1/rate-limits/policies/default` | Update `capacity` or `refillPerSecond` |
+
+## Observability
+
+Node and cluster metrics include total requests, hits, misses, errors, evictions,
+expirations, hit/miss/error rates, latency summaries and per-operation counts.
+Event history is bounded, attribute values are size-limited, and secret-named
+attributes are redacted. Deterministic alerts emit `ANOMALY_DETECTED` events for
+sustained low hit rate, high P95 latency, eviction spikes, rate-limit rejection
+spikes and node-down transitions. Thresholds are configurable through the
+`ALERT_*` environment variables.
+
+```bash
+curl "http://localhost:8001/api/v1/cluster/metrics"
+curl "http://localhost:8001/api/v1/cluster/events?limit=20"
+curl "http://localhost:8001/api/v1/ai/evidence?from=2026-10-22T10:00:00Z"
+```
 
 ## Docker
 

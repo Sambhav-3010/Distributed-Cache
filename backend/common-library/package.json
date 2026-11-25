@@ -4,8 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Shared CacheGrid contracts and utilities",
+  "scripts": {
+    "test": "node --test"
+  },
   "exports": {
     ".": "./src/index.js",
+    "./alerts": "./src/alerts.js",
     "./errors": "./src/errors.js",
     "./events": "./src/events.js",
     "./ids": "./src/ids.js",

@@ -96,7 +96,7 @@ function response(status, body) {
 describe("Gateway cache proxy", () => {
   test("proxies GET requests to a healthy node", async () => {
     const calls = [];
-    const { app } = createTestApp({
+    const { app, gatewayMetrics } = createTestApp({
       fetchImpl: async (url, options) => {
         calls.push({ url, options });
         return response(200, {
@@ -116,6 +116,7 @@ describe("Gateway cache proxy", () => {
     assert.equal(result.body.requestId, "req-test");
     assert.equal(calls[0].url, "http://node-1/api/v1/cache/user%3A101");
     assert.equal(calls[0].options.headers["x-request-id"], "req-test");
+    assert.equal(gatewayMetrics.snapshot().routesByNode["node-1"].success, 1);
   });
 
   test("proxies PUT bodies", async () => {
@@ -207,6 +208,53 @@ describe("Gateway cluster routes", () => {
     assert.equal(metrics.status, 200);
     assert.equal(metrics.body.cluster.entries, 3);
     assert.equal(metrics.body.cluster.hitRate, 60);
+    assert.equal(metrics.body.cluster.missRate, 40);
+    assert.equal(metrics.body.cluster.errorRate, 0);
+    assert.equal(metrics.body.cluster.nodeUp, 1);
+  });
+
+  test("builds an observed AI evidence package", async () => {
+    const { app } = createTestApp({
+      fetchImpl: async () =>
+        response(200, {
+          events: [
+            {
+              eventId: "evt-node-1",
+              eventType: "CACHE_EVICTION",
+              occurredAt: new Date().toISOString(),
+              severity: "INFO",
+              source: "cache-node:node-1",
+              nodeId: "node-1",
+              requestId: null,
+              message: "evicted",
+              attributes: {},
+            },
+          ],
+        }),
+    });
+
+    const result = await request(app).get(
+      "/api/v1/ai/evidence?investigationId=inv-test",
+    );
+
+    assert.equal(result.status, 200);
+    assert.equal(result.body.investigationId, "inv-test");
+    assert.equal(result.body.facts.cluster.totalNodes, 1);
+    assert.equal(result.body.facts.metrics.cluster.entries, 3);
+    assert.equal(result.body.facts.events.length, 1);
+    assert.ok(result.body.timeRange.from);
+    assert.ok(result.body.timeRange.to);
+    assert.equal(result.body.facts.freshness.nodeHeartbeats.length, 1);
+  });
+
+  test("returns node health by node ID", async () => {
+    const { app } = createTestApp();
+
+    const result = await request(app).get("/api/v1/nodes/node-1/health");
+
+    assert.equal(result.status, 200);
+    assert.equal(result.body.nodeId, "node-1");
+    assert.equal(result.body.status, "UP");
   });
 
   test("exposes rate limit status and metrics", async () => {

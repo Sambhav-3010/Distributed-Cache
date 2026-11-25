@@ -85,10 +85,12 @@ export function createApp({
     createClusterRouter({
       monitoring: activeMonitoring,
       rateLimiter,
+      eventStreamPollMs: config.eventStreamPollMs,
     }),
   );
 
   app.locals.registry = activeRegistry;
+  app.locals.monitoring = activeMonitoring;
   app.locals.gatewayMetrics = gatewayMetrics;
   app.locals.events = events;
   app.locals.rateLimiter = rateLimiter;

@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { errorEnvelope } from "@cachegrid/common/errors";
 
-export function createClusterRouter({ monitoring, rateLimiter }) {
+export function createClusterRouter({
+  monitoring,
+  rateLimiter,
+  eventStreamPollMs = 2000,
+}) {
   const router = Router();
 
   router.get("/cluster/status", (_req, res) => {
@@ -25,6 +29,94 @@ export function createClusterRouter({ monitoring, rateLimiter }) {
         nodeId: req.query.nodeId,
       }),
     );
+  });
+
+  router.get("/cluster/events/stream", (req, res) => {
+    res.setHeader("content-type", "text/event-stream");
+    res.setHeader("cache-control", "no-cache, no-transform");
+    res.setHeader("connection", "keep-alive");
+    res.flushHeaders();
+    res.write(`retry: 3000\n\n`);
+
+    const seen = new Set();
+    let closed = false;
+    const filters = {
+      limit: req.query.limit,
+      severity: req.query.severity,
+      type: req.query.type,
+      nodeId: req.query.nodeId,
+    };
+
+    async function flushEvents() {
+      if (closed) {
+        return;
+      }
+      try {
+        const response = await monitoring.getEvents(filters);
+        if (closed) {
+          return;
+        }
+        const unseen = response.events
+          .filter((event) => !seen.has(event.eventId))
+          .reverse();
+        for (const event of unseen) {
+          seen.add(event.eventId);
+          res.write(`id: ${event.eventId}\ndata: ${JSON.stringify(event)}\n\n`);
+        }
+        if (seen.size > 2000) {
+          let excess = seen.size - 2000;
+          for (const eventId of seen) {
+            seen.delete(eventId);
+            excess -= 1;
+            if (excess <= 0) {
+              break;
+            }
+          }
+        }
+      } catch {
+        if (closed) {
+          return;
+        }
+        res.write(
+          `event: stream-error\ndata: ${JSON.stringify({
+            message: "Failed to refresh cluster events",
+          })}\n\n`,
+        );
+      }
+    }
+
+    void flushEvents();
+    const pollTimer = setInterval(() => {
+      void flushEvents();
+    }, eventStreamPollMs);
+    pollTimer.unref();
+
+    const heartbeat = setInterval(() => {
+      res.write(`: keepalive\n\n`);
+    }, 15000);
+    heartbeat.unref();
+
+    req.on("close", () => {
+      closed = true;
+      clearInterval(pollTimer);
+      clearInterval(heartbeat);
+      res.end();
+    });
+  });
+
+  router.get("/ai/evidence", async (req, res, next) => {
+    try {
+      res.json(
+        await monitoring.getEvidencePackage({
+          investigationId: req.query.investigationId,
+          from: req.query.from,
+          to: req.query.to,
+          limit: req.query.limit,
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get("/nodes/:nodeId/metrics", (req, res) => {

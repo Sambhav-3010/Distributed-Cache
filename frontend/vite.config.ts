@@ -9,4 +9,9 @@ export default defineConfig({
     tailwindcss(),
     babel({ presets: [reactCompilerPreset(),] })
   ],
+  server: {
+    proxy: {
+      '/api': process.env.VITE_GATEWAY_URL ?? 'http://localhost:8001',
+    },
+  },
 })

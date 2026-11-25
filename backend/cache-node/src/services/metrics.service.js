@@ -1,6 +1,17 @@
-import { summarizeLatencies } from "@cachegrid/common/latency";
+import {
+  deriveMetricRates,
+  summarizeLatencies,
+} from "@cachegrid/common/latency";
 
 const MAX_LATENCY_SAMPLES = 1000;
+
+function emptyOperationBreakdown() {
+  return {
+    put: { stored: 0, error: 0 },
+    get: { hit: 0, miss: 0, error: 0 },
+    delete: { deleted: 0, miss: 0, error: 0 },
+  };
+}
 
 export class MetricsService {
   #counters = {
@@ -15,6 +26,7 @@ export class MetricsService {
     deletesTotal: 0,
   };
 
+  #requestsByOperation = emptyOperationBreakdown();
   #latencies = [];
   #startedAt = Date.now();
 
@@ -30,6 +42,11 @@ export class MetricsService {
       this.#counters.missesTotal += result === "miss" ? 1 : 0;
     } else if (operation === "delete") {
       this.#counters.deletesTotal += 1;
+    }
+
+    const operationCounters = this.#requestsByOperation[operation];
+    if (operationCounters) {
+      operationCounters[result] = (operationCounters[result] ?? 0) + 1;
     }
 
     if (Number.isFinite(durationMs)) {
@@ -51,9 +68,15 @@ export class MetricsService {
   snapshot({ entries = 0 } = {}) {
     return {
       ...this.#counters,
+      ...deriveMetricRates(this.#counters),
       entries,
       uptimeSeconds: Math.round((Date.now() - this.#startedAt) / 1000),
       latency: summarizeLatencies(this.#latencies),
+      requestsByOperation: {
+        put: { ...this.#requestsByOperation.put },
+        get: { ...this.#requestsByOperation.get },
+        delete: { ...this.#requestsByOperation.delete },
+      },
     };
   }
 }

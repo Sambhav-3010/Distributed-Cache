@@ -1,4 +1,5 @@
-import { round } from "@cachegrid/common/latency";
+import { newInvestigationId } from "@cachegrid/common/ids";
+import { deriveMetricRates } from "@cachegrid/common/latency";
 
 function sumMetric(nodes, key) {
   return nodes.reduce((sum, node) => sum + (node.metrics?.[key] ?? 0), 0);
@@ -55,22 +56,32 @@ export class MonitoringService {
     const nodesWithMetrics = nodes.filter((node) => node.metrics);
     const hitsTotal = sumMetric(nodesWithMetrics, "hitsTotal");
     const missesTotal = sumMetric(nodesWithMetrics, "missesTotal");
-    const lookups = hitsTotal + missesTotal;
+    const requestsTotal = sumMetric(nodesWithMetrics, "requestsTotal");
+    const errorsTotal = sumMetric(nodesWithMetrics, "errorsTotal");
+    const rates = deriveMetricRates({
+      requestsTotal,
+      hitsTotal,
+      missesTotal,
+      errorsTotal,
+    });
     const gateway = this.#gatewayMetrics.snapshot();
+    const healthyNodes = nodes.filter((node) => node.status === "UP").length;
 
     return {
       generatedAt: new Date().toISOString(),
       clusterId: this.#clusterId,
       cluster: {
         totalNodes: nodes.length,
-        healthyNodes: nodes.filter((node) => node.status === "UP").length,
+        healthyNodes,
+        nodeUp: healthyNodes,
         entries: sumMetric(nodesWithMetrics, "entries"),
-        requestsTotal: sumMetric(nodesWithMetrics, "requestsTotal"),
+        requestsTotal,
         hitsTotal,
         missesTotal,
+        errorsTotal,
         evictionsTotal: sumMetric(nodesWithMetrics, "evictionsTotal"),
         expirationsTotal: sumMetric(nodesWithMetrics, "expirationsTotal"),
-        hitRate: lookups === 0 ? 0 : round((hitsTotal / lookups) * 100),
+        ...rates,
         latency: gateway.latency,
         staleNodes: nodes.length - nodesWithMetrics.length,
       },
@@ -82,6 +93,7 @@ export class MonitoringService {
       },
       nodes: nodes.map((node) => ({
         ...node,
+        nodeUp: node.status === "UP" ? 1 : 0,
         metrics: node.metrics ?? null,
       })),
     };
@@ -118,6 +130,65 @@ export class MonitoringService {
     };
   }
 
+  subscribe(listener) {
+    return this.#events.subscribe(listener);
+  }
+
+  async getEvidencePackage({
+    investigationId,
+    from,
+    to,
+    limit = 200,
+  } = {}) {
+    const eventResponse = await this.getEvents({ limit });
+    const now = Date.now();
+    const parsedTo = Date.parse(to);
+    const parsedFrom = Date.parse(from);
+    const toMs = Number.isFinite(parsedTo) ? parsedTo : now;
+    const fromMs = Number.isFinite(parsedFrom)
+      ? parsedFrom
+      : toMs - 15 * 60 * 1000;
+    const generatedAt = new Date().toISOString();
+    const events = eventResponse.events.filter((event) => {
+      const occurredAt = Date.parse(event.occurredAt);
+      return Number.isFinite(occurredAt)
+        ? occurredAt >= fromMs && occurredAt <= toMs
+        : false;
+    });
+    const cluster = this.getClusterStatus();
+    const metrics = this.getClusterMetrics();
+
+    return {
+      investigationId: investigationId || newInvestigationId(),
+      generatedAt,
+      timeRange: {
+        from: new Date(fromMs).toISOString(),
+        to: new Date(toMs).toISOString(),
+      },
+      facts: {
+        cluster,
+        metrics,
+        events,
+        configuration: {
+          clusterId: this.#clusterId,
+          rateLimit: { ...this.#rateLimiter.policy },
+        },
+        freshness: {
+          generatedAt,
+          nodeHeartbeats: cluster.nodes.map((node) => ({
+            nodeId: node.nodeId,
+            status: node.status,
+            lastHeartbeatAt: node.lastHeartbeatAt,
+          })),
+        },
+      },
+      limitations: [
+        "Metrics are point-in-time counter snapshots; historical windows are not reconstructed.",
+        "This endpoint returns observed evidence only and does not generate hypotheses.",
+      ],
+    };
+  }
+
   getRateLimitMetrics() {
     const snapshot = this.#gatewayMetrics.snapshot();
     return {
@@ -128,8 +199,9 @@ export class MonitoringService {
   }
 
   getNodeMetrics(nodeId) {
-    const node = this.#registry.getNode(nodeId);
-    return node ? this.#registry.getNodes().find((item) => item.nodeId === nodeId) : null;
+    return (
+      this.#registry.getNodes().find((item) => item.nodeId === nodeId) ?? null
+    );
   }
 
   getNodeHealth(nodeId) {
@@ -138,7 +210,7 @@ export class MonitoringService {
       return null;
     }
     return {
-      nodeId: node.id,
+      nodeId: node.nodeId,
       status: node.status,
       lastHeartbeatAt: node.lastHeartbeatAt,
       consecutiveFailures: node.consecutiveFailures,

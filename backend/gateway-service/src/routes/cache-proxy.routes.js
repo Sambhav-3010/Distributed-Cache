@@ -3,6 +3,7 @@ import {
   errorEnvelope,
   ServiceUnavailableError,
 } from "@cachegrid/common/errors";
+import { hashIdentifier } from "@cachegrid/common/ids";
 
 function parseResponseBody(text) {
   if (!text) {
@@ -27,7 +28,9 @@ export function createCacheProxyRouter({
   const api = Router();
 
   api.use((req, res, next) => {
-    const client = req.get("x-api-key") || req.ip || "anonymous";
+    const apiKey = req.get("x-api-key");
+    const client = apiKey || req.ip || "anonymous";
+    const clientHash = hashIdentifier(client);
     const decision = rateLimiter.consume(client);
     req.rateLimit = decision;
     req.rateLimitClient = client;
@@ -47,7 +50,8 @@ export function createCacheProxyRouter({
         requestId: req.requestId,
         message: "Request rejected by the token bucket",
         attributes: {
-          client,
+          clientHash,
+          clientType: apiKey ? "api-key" : "ip",
           retryAfterSeconds: decision.retryAfterSeconds,
         },
       });
@@ -114,6 +118,11 @@ export function createCacheProxyRouter({
           payload,
           req.requestId,
         );
+        metrics.recordRoute({
+          nodeId: node.nodeId,
+          result: "success",
+          durationMs: performance.now() - startedAt,
+        });
         return { node, result, startedAt };
       } catch (error) {
         lastError = error;
@@ -121,7 +130,10 @@ export function createCacheProxyRouter({
           break;
         }
         if (node) {
-          metrics.recordRouteFailure();
+          metrics.recordRouteFailure(
+            node.nodeId,
+            performance.now() - startedAt,
+          );
           registry.markFailure(node.nodeId, error.message);
           events.add({
             eventType: "ROUTE_FAILED",
@@ -132,7 +144,7 @@ export function createCacheProxyRouter({
             message: "Router could not complete a request against a node",
             attributes: {
               operation,
-              reason: String(error.message).slice(0, 200),
+              reason: error.name || "Error",
             },
           });
           excludedNodeId = node.nodeId;

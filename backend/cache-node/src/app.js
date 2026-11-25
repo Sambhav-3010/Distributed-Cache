@@ -43,10 +43,13 @@ export function createApp({
   config = defaultConfig,
   cacheService,
   metrics = new MetricsService(),
-  events = new EventStore({ limit: 500 }),
+  events,
 } = {}) {
+  const activeEvents =
+    events ?? new EventStore({ limit: config.eventLimit ?? 500 });
   const activeCacheService =
-    cacheService ?? createCacheService({ config, metrics, events });
+    cacheService ??
+    createCacheService({ config, metrics, events: activeEvents });
   const app = express();
 
   app.disable("x-powered-by");
@@ -64,7 +67,7 @@ export function createApp({
   const observabilityRouter = createObservabilityRouter({
     cacheService: activeCacheService,
     metrics,
-    events,
+    events: activeEvents,
     nodeId: config.nodeId,
   });
   app.use("/api/v1", observabilityRouter);
@@ -79,7 +82,7 @@ export function createApp({
 
   app.locals.cacheService = activeCacheService;
   app.locals.metrics = metrics;
-  app.locals.events = events;
+  app.locals.events = activeEvents;
 
   app.use(notFoundHandler);
   app.use(errorHandler);

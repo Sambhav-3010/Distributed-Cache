@@ -1,6 +1,18 @@
-import { summarizeLatencies } from "@cachegrid/common/latency";
+import {
+  deriveMetricRates,
+  summarizeLatencies,
+} from "@cachegrid/common/latency";
 
 const MAX_LATENCY_SAMPLES = 2000;
+const MAX_ROUTE_LATENCY_SAMPLES = 500;
+
+function emptyOperationBreakdown() {
+  return {
+    put: { stored: 0, error: 0 },
+    get: { hit: 0, miss: 0, error: 0 },
+    delete: { deleted: 0, miss: 0, error: 0 },
+  };
+}
 
 export class GatewayMetricsService {
   #counters = {
@@ -15,6 +27,8 @@ export class GatewayMetricsService {
     deletesTotal: 0,
   };
 
+  #requestsByOperation = emptyOperationBreakdown();
+  #routesByNode = new Map();
   #latencies = [];
   #startedAt = Date.now();
 
@@ -31,6 +45,11 @@ export class GatewayMetricsService {
       this.#counters.deletesTotal += 1;
     }
 
+    const operationCounters = this.#requestsByOperation[operation];
+    if (operationCounters) {
+      operationCounters[result] = (operationCounters[result] ?? 0) + 1;
+    }
+
     if (Number.isFinite(durationMs)) {
       this.#latencies.push(durationMs);
       if (this.#latencies.length > MAX_LATENCY_SAMPLES) {
@@ -39,8 +58,32 @@ export class GatewayMetricsService {
     }
   }
 
-  recordRouteFailure() {
+  recordRoute({ nodeId, result, durationMs }) {
+    if (!nodeId) {
+      return;
+    }
+    const route = this.#routesByNode.get(nodeId) ?? {
+      nodeId,
+      total: 0,
+      success: 0,
+      failure: 0,
+      latencies: [],
+    };
+
+    route.total += 1;
+    route[result === "success" ? "success" : "failure"] += 1;
+    if (Number.isFinite(durationMs)) {
+      route.latencies.push(durationMs);
+      if (route.latencies.length > MAX_ROUTE_LATENCY_SAMPLES) {
+        route.latencies.shift();
+      }
+    }
+    this.#routesByNode.set(nodeId, route);
+  }
+
+  recordRouteFailure(nodeId, durationMs) {
     this.#counters.routeFailuresTotal += 1;
+    this.recordRoute({ nodeId, result: "failure", durationMs });
   }
 
   recordRateLimit(allowed) {
@@ -52,10 +95,28 @@ export class GatewayMetricsService {
   }
 
   snapshot() {
+    const routesByNode = {};
+    for (const [nodeId, route] of this.#routesByNode) {
+      routesByNode[nodeId] = {
+        nodeId,
+        total: route.total,
+        success: route.success,
+        failure: route.failure,
+        latency: summarizeLatencies(route.latencies),
+      };
+    }
+
     return {
       ...this.#counters,
+      ...deriveMetricRates(this.#counters),
       uptimeSeconds: Math.round((Date.now() - this.#startedAt) / 1000),
       latency: summarizeLatencies(this.#latencies),
+      requestsByOperation: {
+        put: { ...this.#requestsByOperation.put },
+        get: { ...this.#requestsByOperation.get },
+        delete: { ...this.#requestsByOperation.delete },
+      },
+      routesByNode,
     };
   }
 }

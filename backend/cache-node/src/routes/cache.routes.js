@@ -72,13 +72,11 @@ export function createCacheRouter({ cacheService, metrics, nodeId }) {
         res,
       });
     } catch (error) {
-      if (!(error instanceof InvalidInputError)) {
-        metrics.recordRequest({
-          operation: "put",
-          result: "error",
-          durationMs: 0,
-        });
-      }
+      metrics.recordRequest({
+        operation: "put",
+        result: "error",
+        durationMs: 0,
+      });
       next(error);
     }
   });
@@ -93,13 +91,11 @@ export function createCacheRouter({ cacheService, metrics, nodeId }) {
         res,
       });
     } catch (error) {
-      if (!(error instanceof InvalidInputError)) {
-        metrics.recordRequest({
-          operation: "put",
-          result: "error",
-          durationMs: 0,
-        });
-      }
+      metrics.recordRequest({
+        operation: "put",
+        result: "error",
+        durationMs: 0,
+      });
       next(error);
     }
   });
