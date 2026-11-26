@@ -88,7 +88,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .updated-label { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; color: var(--text-muted); font-size: 12px; }
 .updated-label svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 
-.metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.metrics-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
 .metric-card, .panel { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .metric-card { min-height: 125px; padding: 17px 18px 16px; }
 .metric-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-secondary); font-size: 13px; }
@@ -223,6 +223,7 @@ th:first-child, td:first-child { padding-left: 11px; }
   .page-wrap { padding: 29px 23px 21px; }
   .topbar { padding: 0 23px; }
   .content-grid { grid-template-columns: minmax(0, 1.4fr) minmax(245px, .9fr); }
+  .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .metrics-grid { gap: 10px; }
   .metric-card { padding: 15px 13px; }
   .metric-detail { font-size: 11px; }

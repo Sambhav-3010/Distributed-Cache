@@ -4,9 +4,31 @@ import { ServiceUnavailableError } from "@cachegrid/common/errors";
 export class RouterService {
   #registry;
   #nextIndex = 0;
+  #replicationFactor;
 
-  constructor({ registry }) {
+  constructor({ registry, replicationFactor = 1 }) {
     this.#registry = registry;
+    this.#replicationFactor = Math.max(1, Number(replicationFactor) || 1);
+  }
+
+  get replicationFactor() {
+    return this.#replicationFactor;
+  }
+
+  getReplicaNodes(key) {
+    const nodes = this.#registry.getNodes();
+    const ranked = nodes
+      .map((node) => ({
+        node,
+        score: createHash("sha256")
+          .update(`${String(key)}\0${node.nodeId}`)
+          .digest("hex"),
+      }))
+      .sort((left, right) => right.score.localeCompare(left.score));
+
+    return ranked
+      .slice(0, Math.min(this.#replicationFactor, ranked.length))
+      .map(({ node }) => node);
   }
 
   selectNode({ key, excludeNodeId = null } = {}) {

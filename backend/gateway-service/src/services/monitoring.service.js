@@ -11,6 +11,7 @@ export class MonitoringService {
   #rateLimiter;
   #events;
   #clusterId;
+  #replicationFactor;
   #fetchImpl;
   #timeoutMs;
 
@@ -20,6 +21,7 @@ export class MonitoringService {
     rateLimiter,
     events,
     clusterId,
+    replicationFactor = 1,
     timeoutMs = 1500,
     fetchImpl = globalThis.fetch,
   }) {
@@ -28,6 +30,7 @@ export class MonitoringService {
     this.#rateLimiter = rateLimiter;
     this.#events = events;
     this.#clusterId = clusterId;
+    this.#replicationFactor = replicationFactor;
     this.#timeoutMs = timeoutMs;
     this.#fetchImpl = fetchImpl;
   }
@@ -48,6 +51,37 @@ export class MonitoringService {
         lastError: node.lastError,
         cache: node.cache,
       })),
+    };
+  }
+
+  getReplicationStatus() {
+    const nodes = this.#registry.getNodes();
+    const healthyNodes = nodes.filter((node) => node.status === "UP").length;
+    const effectiveFactor = Math.min(this.#replicationFactor, nodes.length);
+    const gateway = this.#gatewayMetrics.snapshot();
+
+    return {
+      generatedAt: new Date().toISOString(),
+      mode: effectiveFactor > 1 ? "SYNCHRONOUS" : "SINGLE_COPY",
+      configuredFactor: this.#replicationFactor,
+      effectiveFactor,
+      totalNodes: nodes.length,
+      healthyNodes,
+      state:
+        nodes.length < this.#replicationFactor
+          ? "INSUFFICIENT_NODES"
+          : healthyNodes < nodes.length
+            ? "DEGRADED"
+            : "HEALTHY",
+      writesSucceeded: gateway.replicationWritesSucceededTotal,
+      writesFailed: gateway.replicationWritesFailedTotal,
+      partialWrites: gateway.replicationPartialWritesTotal,
+      readsServedFromReplica: gateway.replicaReadsTotal,
+      semantics: {
+        writes: "A write succeeds only after every owner accepts it.",
+        reads: "Reads try healthy owners in deterministic order and fall back to a replica.",
+        recovery: "A returning in-memory node is not fully resynchronized automatically; reads can continue from its surviving replica.",
+      },
     };
   }
 
@@ -172,6 +206,7 @@ export class MonitoringService {
         configuration: {
           clusterId: this.#clusterId,
           rateLimit: { ...this.#rateLimiter.policy },
+          replicationFactor: this.#replicationFactor,
         },
         freshness: {
           generatedAt,

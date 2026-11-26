@@ -6,11 +6,20 @@ storing, retrieving and deleting string values through the same gateway.
 
 ## Run locally
 
-Start the cache node and gateway from `backend/` first:
+For a single node, start the cache node and gateway from `backend/` in separate
+terminals:
 
 ```bash
 npm start
 npm run start:gateway
+```
+
+To run the local three-node replicated setup without Docker, use one terminal
+instead:
+
+```bash
+cd backend
+npm run start:cluster
 ```
 
 In another terminal, start the dashboard:
@@ -26,6 +35,6 @@ Vite proxies `/api` to `http://localhost:8001` by default. Set
 hosted dashboard, set `VITE_API_BASE_URL` to the gateway API base, for example
 `https://cache.example.com/api/v1`.
 
-The dashboard reports point-in-time counters. They reset when the cache node or
-gateway restarts; historical charts and replication status are not available in
-this version.
+The dashboard reports point-in-time counters, including replication health and
+write outcomes. Counters reset when services restart. Replicas remain in memory;
+there is no disk persistence or automatic resynchronization of a restarted node.

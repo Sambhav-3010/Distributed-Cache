@@ -13,6 +13,7 @@
     "start": "npm --workspace cache-node run start",
     "start:cache": "npm --workspace cache-node run start",
     "start:gateway": "npm --workspace gateway-service run start",
+    "start:cluster": "node scripts/start-local-cluster.js",
     "dev": "npm --workspace cache-node run dev",
     "dev:gateway": "npm --workspace gateway-service run dev",
     "simulate": "node workload-simulator/src/cli.js",

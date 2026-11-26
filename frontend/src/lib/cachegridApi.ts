@@ -21,7 +21,20 @@ export type ClusterMetrics = {
 }
 export type CacheEvent = { eventId: string; eventType: string; occurredAt: string; severity: string; nodeId?: string | null; message: string; attributes?: Record<string, unknown> }
 export type CacheEntry = { key: string; value: string; nodeId?: string; createdAt?: string; lastAccessedAt?: string; expiresAt?: string | null; frequency?: number }
-export type DashboardData = { status: ClusterStatus; metrics: ClusterMetrics; events: CacheEvent[] }
+export type ReplicationStatus = {
+  generatedAt: string
+  mode: 'SYNCHRONOUS' | 'SINGLE_COPY'
+  configuredFactor: number
+  effectiveFactor: number
+  totalNodes: number
+  healthyNodes: number
+  state: 'HEALTHY' | 'DEGRADED' | 'INSUFFICIENT_NODES'
+  writesSucceeded: number
+  writesFailed: number
+  partialWrites: number
+  readsServedFromReplica: number
+}
+export type DashboardData = { status: ClusterStatus; metrics: ClusterMetrics; replication: ReplicationStatus; events: CacheEvent[] }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -41,12 +54,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
-  const [status, metrics, eventResponse] = await Promise.all([
+  const [status, metrics, replication, eventResponse] = await Promise.all([
     request<ClusterStatus>('/cluster/status'),
     request<ClusterMetrics>('/cluster/metrics'),
+    request<ReplicationStatus>('/cluster/replication'),
     request<{ events: CacheEvent[] }>('/cluster/events?limit=30'),
   ])
-  return { status, metrics, events: eventResponse.events ?? [] }
+  return { status, metrics, replication, events: eventResponse.events ?? [] }
 }
 
 export function getCacheEntry(key: string) {

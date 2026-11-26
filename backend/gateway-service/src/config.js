@@ -33,6 +33,7 @@ export const config = {
   port: integerFromEnv("PORT", 8001),
   clusterId: process.env.CLUSTER_ID ?? "cachegrid-local",
   nodes,
+  replicationFactor: Math.max(1, integerFromEnv("REPLICATION_FACTOR", 1)),
   healthIntervalMs: integerFromEnv("NODE_HEALTH_INTERVAL_MS", 5000),
   healthTimeoutMs: integerFromEnv("NODE_HEALTH_TIMEOUT_MS", 1500),
   failureThreshold: integerFromEnv("NODE_FAILURE_THRESHOLD", 3),

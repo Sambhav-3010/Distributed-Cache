@@ -58,10 +58,13 @@ npm run start:gateway
 The gateway listens on `http://localhost:8001` and routes keys to healthy nodes
 from `CACHE_NODES` (default `node-1=http://localhost:8000`). Deterministic
 rendezvous hashing keeps each key on the same node while the healthy node set is
-unchanged. Nodes still have independent in-memory stores: there is no replication,
-so a node failure or restart can make its keys unavailable or move them to a new
-node. The gateway also performs bounded health checks, retries only idempotent
-reads, applies token-bucket rate limiting and returns `503` when no node is healthy.
+unchanged. `REPLICATION_FACTOR` defaults to `1` (single copy). Set it to `2` to
+synchronously write each key to its two deterministic owners; writes then
+require both owners healthy, while reads can fall back to the surviving copy.
+This does not provide disk persistence or
+automatic resynchronization after a node restart. The gateway also performs
+bounded health checks, retries only idempotent reads, applies token-bucket rate
+limiting and returns `503` when required replicas are unavailable.
 
 ## Test
 
@@ -101,6 +104,7 @@ return `400`.
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/v1/cluster/status` | Node health and cluster status |
+| `GET` | `/api/v1/cluster/replication` | Replication mode, health and operation counters |
 | `GET` | `/api/v1/nodes/:nodeId/metrics` | Last observed metrics for one node |
 | `GET` | `/api/v1/nodes/:nodeId/health` | Last observed health for one node |
 | `GET` | `/api/v1/cluster/metrics` | Aggregated metrics, rates and per-node route stats |
@@ -110,6 +114,25 @@ return `400`.
 | `GET` | `/api/v1/rate-limits/status` | Token-bucket policy and state |
 | `GET` | `/api/v1/rate-limits/metrics` | Allowed/rejected counters |
 | `PUT` | `/api/v1/rate-limits/policies/default` | Update `capacity` or `refillPerSecond` |
+
+## Run a local replicated cluster
+
+You can run a three-node, two-copy cluster without Docker:
+
+```bash
+cd backend
+npm run start:cluster
+```
+
+The launcher starts three cache processes, waits for each health check, then
+starts the gateway with `REPLICATION_FACTOR=2`. The dashboard and API use the
+same local URLs as the Compose setup. Press `Ctrl+C` to stop all four processes.
+
+Inspect the replication state with:
+
+```bash
+curl "http://localhost:8001/api/v1/cluster/replication"
+```
 
 ## Observability
 
@@ -143,9 +166,14 @@ endpoints are `http://localhost:8001` (gateway), `http://localhost:8000`
 curl "http://localhost:8001/api/v1/cluster/status"
 ```
 
-Cache keys are routed consistently, but data is not replicated or persisted.
-Stop a node to see health status and routing change; keys owned by that node
-will not be recoverable until replication is implemented. Stop the stack with
+Compose enables synchronous two-copy replication. Each key has two deterministic
+owners; writes require both owners to be healthy, and reads fall back to the
+other owner if one copy is unavailable. A failed write can still leave a partial
+copy if a node fails during the operation; the gateway returns `503` and records
+the failure. Restarted nodes lose their local in-memory copy and are not
+automatically resynchronized, though reads can use the surviving copy. Data is
+not persisted to disk. Inspect replication health at
+`http://localhost:8001/api/v1/cluster/replication`. Stop the stack with
 `docker compose down`.
 
 ## Documentation

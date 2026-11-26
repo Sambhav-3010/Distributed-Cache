@@ -4,6 +4,7 @@ import {
   ServiceUnavailableError,
 } from "@cachegrid/common/errors";
 import { hashIdentifier } from "@cachegrid/common/ids";
+import { ReplicationWriteError } from "../services/replication.service.js";
 
 function parseResponseBody(text) {
   if (!text) {
@@ -18,6 +19,7 @@ function parseResponseBody(text) {
 
 export function createCacheProxyRouter({
   router,
+  replication,
   registry,
   metrics,
   events,
@@ -96,6 +98,7 @@ export function createCacheProxyRouter({
 
   async function routeWithRetry({
     req,
+    key = req.params.key.trim(),
     method,
     path,
     payload,
@@ -111,7 +114,7 @@ export function createCacheProxyRouter({
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
         node = router.selectNode({
-          key: req.params.key,
+          key,
           excludeNodeId: excludedNodeId,
         });
         const result = await forward(
@@ -191,13 +194,90 @@ export function createCacheProxyRouter({
     );
   }
 
+  function sendReplicationFailure(req, res, error, operation, startedAt) {
+    metrics.recordRequest({
+      operation,
+      result: "error",
+      durationMs: performance.now() - startedAt,
+    });
+    const partial = error instanceof ReplicationWriteError && error.partial;
+    const details = error instanceof ReplicationWriteError
+      ? {
+          replicationFactor: error.replicaFactor,
+          successfulReplicaIds: error.successfulNodeIds,
+          failedReplicaIds: error.failedNodeIds,
+          partialWrite: error.partial,
+        }
+      : undefined;
+    return res.status(503).json(
+      errorEnvelope({
+        status: 503,
+        code: partial ? "PARTIAL_REPLICATION_FAILURE" : "REPLICATION_UNAVAILABLE",
+        message: error.message,
+        path: req.originalUrl,
+        requestId: req.requestId,
+        details,
+      }),
+    );
+  }
+
+  function rejectBlankKey(req, res, operation) {
+    if (req.params.key.trim()) return false;
+    metrics.recordRequest({ operation, result: "error", durationMs: 0 });
+    res.status(400).json(
+      errorEnvelope({
+        status: 400,
+        code: "INVALID_INPUT",
+        message: "Key must not be null or empty",
+        path: req.originalUrl,
+        requestId: req.requestId,
+      }),
+    );
+    return true;
+  }
+
   api.put("/:key", async (req, res) => {
     const startedAt = performance.now();
+    if (rejectBlankKey(req, res, "put")) return;
+    const key = req.params.key.trim();
+    if (replication?.replicaFactor > 1) {
+      try {
+        const { node, result, owners } = await replication.write({
+          key,
+          method: "PUT",
+          path: `/api/v1/cache/${encodeURIComponent(key)}`,
+          payload: req.body,
+          requestId: req.requestId,
+        });
+        metrics.recordRequest({
+          operation: "put",
+          result: result.ok ? "stored" : "error",
+          durationMs: performance.now() - startedAt,
+        });
+        if (!result.ok) return res.status(result.status).json(result.body);
+        return res.status(result.status).json({
+          ...result.body,
+          nodeId: result.body?.nodeId ?? node.nodeId,
+          requestId: req.requestId,
+          replication: {
+            mode: "SYNCHRONOUS",
+            replicaFactor: owners.length,
+            replicaNodeIds: owners.map((owner) => owner.nodeId),
+          },
+        });
+      } catch (error) {
+        if (error instanceof ReplicationWriteError || error instanceof ServiceUnavailableError) {
+          return sendReplicationFailure(req, res, error, "put", startedAt);
+        }
+        return sendFailure(req, res, error, "put", startedAt);
+      }
+    }
     try {
       const { node, result } = await routeWithRetry({
         req,
         method: "PUT",
-        path: `/api/v1/cache/${encodeURIComponent(req.params.key)}`,
+        key,
+        path: `/api/v1/cache/${encodeURIComponent(key)}`,
         payload: req.body,
         allowRetry: false,
         operation: "put",
@@ -225,11 +305,44 @@ export function createCacheProxyRouter({
 
   api.get("/:key", async (req, res) => {
     const startedAt = performance.now();
+    if (rejectBlankKey(req, res, "get")) return;
+    const key = req.params.key.trim();
+    if (replication?.replicaFactor > 1) {
+      try {
+        const { node, result, owners } = await replication.read({
+          key,
+          path: `/api/v1/cache/${encodeURIComponent(key)}`,
+          requestId: req.requestId,
+        });
+        metrics.recordRequest({
+          operation: "get",
+          result: result.ok ? "hit" : result.status === 404 ? "miss" : "error",
+          durationMs: performance.now() - startedAt,
+        });
+        if (!result.ok) return res.status(result.status).json(result.body);
+        return res.status(result.status).json({
+          ...result.body,
+          nodeId: result.body?.nodeId ?? node.nodeId,
+          requestId: req.requestId,
+          replication: {
+            mode: "SYNCHRONOUS",
+            replicaFactor: owners.length,
+            servedByReplica: node.nodeId !== owners[0]?.nodeId,
+          },
+        });
+      } catch (error) {
+        if (error instanceof ServiceUnavailableError) {
+          return sendReplicationFailure(req, res, error, "get", startedAt);
+        }
+        return sendFailure(req, res, error, "get", startedAt);
+      }
+    }
     try {
       const { node, result } = await routeWithRetry({
         req,
         method: "GET",
-        path: `/api/v1/cache/${encodeURIComponent(req.params.key)}`,
+        key,
+        path: `/api/v1/cache/${encodeURIComponent(key)}`,
         allowRetry: true,
         operation: "get",
       });
@@ -261,11 +374,46 @@ export function createCacheProxyRouter({
 
   api.delete("/:key", async (req, res) => {
     const startedAt = performance.now();
+    if (rejectBlankKey(req, res, "delete")) return;
+    const key = req.params.key.trim();
+    if (replication?.replicaFactor > 1) {
+      try {
+        const { node, result, owners, deleted } = await replication.write({
+          key,
+          method: "DELETE",
+          path: `/api/v1/cache/${encodeURIComponent(key)}`,
+          requestId: req.requestId,
+        });
+        metrics.recordRequest({
+          operation: "delete",
+          result: result.ok || result.status === 404 ? deleted ? "deleted" : "miss" : "error",
+          durationMs: performance.now() - startedAt,
+        });
+        if (!result.ok && result.status !== 404) return res.status(result.status).json(result.body);
+        return res.status(200).json({
+          key,
+          deleted,
+          nodeId: node.nodeId,
+          requestId: req.requestId,
+          replication: {
+            mode: "SYNCHRONOUS",
+            replicaFactor: owners.length,
+            replicaNodeIds: owners.map((owner) => owner.nodeId),
+          },
+        });
+      } catch (error) {
+        if (error instanceof ReplicationWriteError || error instanceof ServiceUnavailableError) {
+          return sendReplicationFailure(req, res, error, "delete", startedAt);
+        }
+        return sendFailure(req, res, error, "delete", startedAt);
+      }
+    }
     try {
       const { node, result } = await routeWithRetry({
         req,
         method: "DELETE",
-        path: `/api/v1/cache/${encodeURIComponent(req.params.key)}`,
+        key,
+        path: `/api/v1/cache/${encodeURIComponent(key)}`,
         allowRetry: false,
         operation: "delete",
       });
@@ -277,7 +425,7 @@ export function createCacheProxyRouter({
           durationMs: performance.now() - startedAt,
         });
         return res.status(200).json({
-          key: req.params.key,
+          key,
           deleted: false,
           nodeId: node.nodeId,
           requestId: req.requestId,
@@ -295,7 +443,7 @@ export function createCacheProxyRouter({
       }
 
       return res.status(200).json({
-        key: req.params.key,
+        key,
         deleted: true,
         nodeId: node.nodeId,
         requestId: req.requestId,

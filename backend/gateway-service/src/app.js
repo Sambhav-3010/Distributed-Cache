@@ -6,6 +6,7 @@ import { NodeRegistry } from "./services/node-registry.js";
 import { RouterService } from "./services/router.service.js";
 import { TokenBucketRateLimiter } from "./services/rate-limiter.service.js";
 import { MonitoringService } from "./services/monitoring.service.js";
+import { ReplicationService } from "./services/replication.service.js";
 import { createCacheProxyRouter } from "./routes/cache-proxy.routes.js";
 import { createClusterRouter } from "./routes/cluster.routes.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
@@ -33,7 +34,19 @@ export function createApp({
       fetchImpl,
     });
   const activeRouterService =
-    routerService ?? new RouterService({ registry: activeRegistry });
+    routerService ??
+    new RouterService({
+      registry: activeRegistry,
+      replicationFactor: config.replicationFactor ?? 1,
+    });
+  const replication = new ReplicationService({
+    router: activeRouterService,
+    registry: activeRegistry,
+    events,
+    metrics: gatewayMetrics,
+    timeoutMs: config.routerTimeoutMs,
+    fetchImpl,
+  });
   const activeMonitoring =
     monitoring ??
     new MonitoringService({
@@ -42,6 +55,7 @@ export function createApp({
       rateLimiter,
       events,
       clusterId: config.clusterId,
+      replicationFactor: config.replicationFactor ?? 1,
       timeoutMs: config.healthTimeoutMs,
       fetchImpl,
     });
@@ -71,6 +85,7 @@ export function createApp({
     "/api/v1/cache",
     createCacheProxyRouter({
       router: activeRouterService,
+      replication,
       registry: activeRegistry,
       metrics: gatewayMetrics,
       events,
@@ -94,6 +109,7 @@ export function createApp({
   app.locals.gatewayMetrics = gatewayMetrics;
   app.locals.events = events;
   app.locals.rateLimiter = rateLimiter;
+  app.locals.replication = replication;
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -137,6 +137,7 @@ function App() {
   }
 
   const cluster = data?.metrics.cluster
+  const replication = data?.replication
   const available = data?.status.healthyNodes ?? 0
   const total = data?.status.totalNodes ?? 0
   const connectionDown = !data && Boolean(loadError)
@@ -170,6 +171,7 @@ function App() {
             <MetricCard label="Cache hit rate" value={cluster ? `${formatNumber(cluster.hitRate)}%` : '—'} detail={cluster ? `${formatNumber(cluster.hitsTotal)} hits · ${formatNumber(cluster.missesTotal)} misses` : 'No traffic data yet'} icon={<ActivityIcon />} accent="violet" />
             <MetricCard label="Cache entries" value={cluster ? formatNumber(cluster.entries) : '—'} detail={cluster ? `${formatNumber(cluster.evictionsTotal)} evictions · ${formatNumber(cluster.expirationsTotal)} expired` : 'Across healthy nodes'} icon={<DatabaseIcon />} accent="amber" />
             <MetricCard label="Gateway P95 latency" value={data ? `${formatNumber(data.metrics.gateway.latency.p95Ms)} ms` : '—'} detail={data ? `${formatNumber(data.metrics.gateway.requestsTotal)} routed requests observed` : 'No requests observed yet'} icon={<ClockIcon />} accent="blue" />
+            <MetricCard label="Replication" value={replication?.mode === 'SYNCHRONOUS' ? `${replication.effectiveFactor} copies` : replication ? 'Single copy' : '—'} detail={replication ? replication.mode === 'SINGLE_COPY' ? replication.state === 'INSUFFICIENT_NODES' ? `Only ${replication.effectiveFactor} of ${replication.configuredFactor} copies configured` : 'No replica failover configured' : `${replication.state.toLowerCase()} · ${formatNumber(replication.partialWrites)} partial writes` : 'Waiting for replication status'} icon={<DatabaseIcon />} accent={replication?.mode === 'SYNCHRONOUS' && replication.state === 'HEALTHY' ? 'green' : 'amber'} />
           </section>
 
           {data && (total === 0 || available < total || (cluster?.staleNodes ?? 0) > 0) && <section className="health-callout" aria-live="polite"><span className="health-callout-symbol">!</span><div><strong>{total === 0 ? 'No cache nodes configured' : available === 0 ? 'Cache is unavailable' : available < total ? 'Cluster needs attention' : 'Node telemetry is incomplete'}</strong><p>{total === 0 ? 'Configure CACHE_NODES on the gateway to add cache nodes.' : available === 0 ? 'The gateway has no healthy node to serve cache requests.' : available < total ? `${total - available} of ${total} configured nodes are not healthy. Requests may fail or have less capacity.` : `${cluster?.staleNodes ?? 0} node metrics snapshots are unavailable.`}</p></div></section>}

@@ -25,6 +25,10 @@ export class GatewayMetricsService {
     putsTotal: 0,
     getsTotal: 0,
     deletesTotal: 0,
+    replicationWritesSucceededTotal: 0,
+    replicationWritesFailedTotal: 0,
+    replicationPartialWritesTotal: 0,
+    replicaReadsTotal: 0,
   };
 
   #requestsByOperation = emptyOperationBreakdown();
@@ -92,6 +96,21 @@ export class GatewayMetricsService {
     } else {
       this.#counters.rateLimitRejectedTotal += 1;
     }
+  }
+
+  recordReplicationOperation(outcome) {
+    if (outcome === "succeeded") {
+      this.#counters.replicationWritesSucceededTotal += 1;
+    } else {
+      this.#counters.replicationWritesFailedTotal += 1;
+      if (outcome === "partial") {
+        this.#counters.replicationPartialWritesTotal += 1;
+      }
+    }
+  }
+
+  recordReplicaRead() {
+    this.#counters.replicaReadsTotal += 1;
   }
 
   snapshot() {

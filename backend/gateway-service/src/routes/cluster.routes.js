@@ -20,6 +20,10 @@ export function createClusterRouter({
     res.json(monitoring.getClusterMetrics());
   });
 
+  router.get("/cluster/replication", (_req, res) => {
+    res.json(monitoring.getReplicationStatus());
+  });
+
   router.get("/cluster/events", async (req, res) => {
     res.json(
       await monitoring.getEvents({
