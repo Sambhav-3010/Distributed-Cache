@@ -2,6 +2,31 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { deleteCacheEntry, getCacheEntry, getDashboardData, putCacheEntry, type CacheEntry, type DashboardData, type NodeInfo } from './lib/cachegridApi'
 
 const REFRESH_MS = 5_000
+const LAST_CACHE_KEY_STORAGE = 'cachegrid.lastCacheKey'
+
+function readLastCacheKey() {
+  try {
+    return window.sessionStorage.getItem(LAST_CACHE_KEY_STORAGE) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function rememberCacheKey(key: string) {
+  try {
+    window.sessionStorage.setItem(LAST_CACHE_KEY_STORAGE, key)
+  } catch {
+    // Keep cache operations usable if the browser blocks session storage.
+  }
+}
+
+function explainCacheError(error: unknown) {
+  if (!(error instanceof Error)) return 'Cache operation failed.'
+  if (error.message.toLowerCase().startsWith('key not found:')) {
+    return `${error.message}. It may have expired, been evicted, or the cache node may have restarted.`
+  }
+  return error.message
+}
 
 function formatNumber(value?: number) {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value ?? 0)
@@ -29,7 +54,8 @@ function App() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState<string | null>(null)
   const [eventFilter, setEventFilter] = useState('ALL')
-  const [key, setKey] = useState('')
+  const [restoreKey] = useState(readLastCacheKey)
+  const [key, setKey] = useState(restoreKey)
   const [value, setValue] = useState('')
   const [ttl, setTtl] = useState('')
   const [entry, setEntry] = useState<CacheEntry | null>(null)
@@ -56,6 +82,26 @@ function App() {
     return () => window.clearInterval(timer)
   }, [refresh])
 
+  useEffect(() => {
+    if (!restoreKey) return
+    let cancelled = false
+    setCacheBusy(true)
+    getCacheEntry(restoreKey)
+      .then((restoredEntry) => {
+        if (cancelled) return
+        setEntry(restoredEntry)
+        setValue(restoredEntry.value)
+        setCacheMessage('Restored the last cache key from this tab.')
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setCacheError(explainCacheError(error))
+      })
+      .finally(() => {
+        if (!cancelled) setCacheBusy(false)
+      })
+    return () => { cancelled = true }
+  }, [restoreKey])
+
   const events = useMemo(() => (data?.events ?? []).filter((event) => eventFilter === 'ALL' || event.severity === eventFilter), [data?.events, eventFilter])
   const nodes = useMemo(() => {
     const metricNodes = new Map((data?.metrics.nodes ?? []).map((node) => [node.nodeId, node]))
@@ -65,6 +111,7 @@ function App() {
   async function runCacheAction(action: 'GET' | 'PUT' | 'DELETE') {
     const cleanKey = key.trim()
     if (!cleanKey) { setCacheError('Enter a key to continue.'); setCacheMessage(''); return }
+    rememberCacheKey(cleanKey)
     setCacheBusy(true); setCacheError(''); setCacheMessage(''); setEntry(null)
     try {
       if (action === 'GET') {
@@ -85,7 +132,7 @@ function App() {
       }
       void refresh()
     } catch (error) {
-      setCacheError(error instanceof Error ? error.message : 'Cache operation failed.')
+      setCacheError(explainCacheError(error))
     } finally { setCacheBusy(false) }
   }
 
@@ -100,10 +147,10 @@ function App() {
         <a className="brand" href="#overview" aria-label="CacheGrid home"><span className="brand-mark"><DatabaseIcon /></span><span>cachegrid<span className="brand-period">.</span></span></a>
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
-          <a className="nav-link active" href="#overview"><ActivityIcon />Overview</a>
-          <a className="nav-link" href="#cache-explorer"><DatabaseIcon />Cache explorer</a>
-          <a className="nav-link" href="#nodes"><LayersIcon />Nodes</a>
-          <a className="nav-link" href="#events"><ClockIcon />Event timeline</a>
+          <a className="nav-link active" href="#overview" aria-label="Overview"><ActivityIcon />Overview</a>
+          <a className="nav-link" href="#cache-explorer" aria-label="Cache explorer"><DatabaseIcon />Cache explorer</a>
+          <a className="nav-link" href="#nodes" aria-label="Nodes"><LayersIcon />Nodes</a>
+          <a className="nav-link" href="#events" aria-label="Event timeline"><ClockIcon />Event timeline</a>
         </nav>
         <div className="sidebar-bottom"><span className="sidebar-dot" />Local environment<span className="sidebar-version">v0.1</span></div>
       </aside>
@@ -132,7 +179,7 @@ function App() {
             <section className="panel traffic-panel"><PanelHeading eyebrow="TRAFFIC" title="Request activity" action={<span className="live-indicator"><i />LIVE</span>} />{cluster ? <><div className="traffic-total">{formatNumber(cluster.requestsTotal)}<span> requests handled by cache nodes</span></div><div className="traffic-meter" aria-label={`${cluster.hitRate}% cache hit rate`}><span style={{ width: `${Math.min(100, Math.max(0, cluster.hitRate))}%` }} /></div><div className="traffic-legend"><span><i className="legend-hit" />Hits <strong>{formatNumber(cluster.hitsTotal)}</strong></span><span><i className="legend-miss" />Misses <strong>{formatNumber(cluster.missesTotal)}</strong></span></div><div className="traffic-divider" /><div className="traffic-foot"><span>Gateway errors</span><strong className={data.metrics.gateway.errorsTotal ? 'text-red' : ''}>{formatNumber(data.metrics.gateway.errorsTotal)}</strong></div><div className="traffic-foot"><span>Rate limited</span><strong>{formatNumber(data.metrics.gateway.rateLimitRejectedTotal)}</strong></div><div className="traffic-foot"><span>Rate limit policy</span><strong>{data.metrics.rateLimits.policy.capacity} tokens · {formatNumber(data.metrics.rateLimits.policy.refillPerSecond)}/sec</strong></div></> : <EmptyState title="Waiting for telemetry" detail="Traffic details appear once the gateway connects." />}</section>
           </div>
 
-          <section className="panel explorer-panel" id="cache-explorer"><PanelHeading eyebrow="TOOLS" title="Cache explorer" action={<span className="panel-hint">Run operations against the live cluster</span>} /><div className="explorer-grid"><label className="field-label">KEY<input value={key} onChange={(event) => setKey(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void runCacheAction('GET') }} placeholder="e.g. session:customer-1042" /></label><label className="field-label">VALUE<input value={value} onChange={(event) => setValue(event.target.value)} placeholder="String value" /></label><label className="field-label ttl-field">TTL <span>(seconds, optional)</span><input value={ttl} onChange={(event) => setTtl(event.target.value)} inputMode="decimal" placeholder="Node default" /></label></div><div className="explorer-actions"><div className="action-buttons"><button className="button button-primary" onClick={() => void runCacheAction('PUT')} disabled={cacheBusy}>{cacheBusy ? 'Working…' : 'Store value'}</button><button className="button button-secondary" onClick={() => void runCacheAction('GET')} disabled={cacheBusy}>Retrieve</button><button className="button button-danger" onClick={() => void runCacheAction('DELETE')} disabled={cacheBusy}>Delete</button></div><div className="operation-note">Values are stored as strings. A blank TTL uses the node’s configured default.</div></div>{(cacheError || cacheMessage) && <div className={`operation-result ${cacheError ? 'is-error' : 'is-success'}`} role="status">{cacheError || cacheMessage}</div>}{entry && <div className="entry-details"><div><span>KEY</span><code>{entry.key}</code></div><div><span>NODE</span><code>{entry.nodeId ?? '—'}</code></div><div><span>EXPIRES</span><code>{entry.expiresAt ? new Date(entry.expiresAt).toLocaleString() : 'Never'}</code></div><pre>{entry.value}</pre></div>}</section>
+          <section className="panel explorer-panel" id="cache-explorer"><PanelHeading eyebrow="TOOLS" title="Cache explorer" action={<span className="panel-hint">Run operations against the live cluster</span>} /><div className="explorer-grid"><label className="field-label">KEY<input value={key} onChange={(event) => setKey(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void runCacheAction('GET') }} placeholder="e.g. session:customer-1042" /></label><label className="field-label">VALUE<input value={value} onChange={(event) => setValue(event.target.value)} placeholder="String value" /></label><label className="field-label ttl-field">TTL <span>(seconds, optional)</span><input value={ttl} onChange={(event) => setTtl(event.target.value)} inputMode="decimal" placeholder="Node default" /></label></div><div className="explorer-actions"><div className="action-buttons"><button className="button button-primary" onClick={() => void runCacheAction('PUT')} disabled={cacheBusy}>{cacheBusy ? 'Working…' : 'Store value'}</button><button className="button button-secondary" onClick={() => void runCacheAction('GET')} disabled={cacheBusy}>Retrieve</button><button className="button button-danger" onClick={() => void runCacheAction('DELETE')} disabled={cacheBusy}>Delete</button></div><div className="operation-note">Values are strings. Blank TTL uses the node default. The last key is remembered in this tab; cache data resets if its node restarts.</div></div>{(cacheError || cacheMessage) && <div className={`operation-result ${cacheError ? 'is-error' : 'is-success'}`} role="status">{cacheError || cacheMessage}</div>}{entry && <div className="entry-details"><div><span>KEY</span><code>{entry.key}</code></div><div><span>NODE</span><code>{entry.nodeId ?? '—'}</code></div><div><span>EXPIRES</span><code>{entry.expiresAt ? new Date(entry.expiresAt).toLocaleString() : 'Never'}</code></div><pre>{entry.value}</pre></div>}</section>
 
           <section className="panel events-panel" id="events"><PanelHeading eyebrow="OBSERVABILITY" title="Recent events" action={<select className="event-filter" aria-label="Filter events by severity" value={eventFilter} onChange={(event) => setEventFilter(event.target.value)}><option value="ALL">All severities</option><option value="ERROR">Errors</option><option value="WARN">Warnings</option><option value="INFO">Info</option></select>} /><div className="event-table-wrap"><table><thead><tr><th>EVENT</th><th>SEVERITY</th><th>NODE</th><th>TIME</th></tr></thead><tbody>{events.length ? events.slice(0, 12).map((event) => <tr key={event.eventId}><td><div className="event-title">{event.eventType.replaceAll('_', ' ').toLowerCase()}</div><div className="event-message">{event.message}</div></td><td><span className={`severity severity-${event.severity.toLowerCase()}`}><i />{event.severity}</span></td><td className="mono-cell">{event.nodeId ?? 'Cluster'}</td><td className="time-cell" title={new Date(event.occurredAt).toLocaleString()}>{timeAgo(event.occurredAt)}</td></tr>) : <tr><td colSpan={4}><EmptyState title="No matching events" detail={data ? 'New node and cache events will show up here.' : 'Connect the gateway to load the event timeline.'} /></td></tr>}</tbody></table></div></section>
 

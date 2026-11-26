@@ -1,15 +1,67 @@
+x-cache-node: &cache-node
+  build:
+    context: ./backend
+    dockerfile: cache-node/Dockerfile
+  restart: unless-stopped
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:8000/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));",
+      ]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+    start_period: 5s
+
 services:
-  cache-node:
-    build:
-      context: ./backend
-      dockerfile: cache-node/Dockerfile
-    container_name: cachegrid-cache-node
+  cache-node-1:
+    <<: *cache-node
     environment:
       NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-1
     ports:
       - "8000:8000"
+
+  cache-node-2:
+    <<: *cache-node
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      CACHE_NODE_ID: node-2
+    ports:
+      - "8002:8000"
+
+  cache-node-3:
+    <<: *cache-node
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      CACHE_NODE_ID: node-3
+    ports:
+      - "8003:8000"
+
+  gateway:
+    build:
+      context: ./backend
+      dockerfile: gateway-service/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 8001
+      CLUSTER_ID: cachegrid-local
+      CACHE_NODES: node-1=http://cache-node-1:8000,node-2=http://cache-node-2:8000,node-3=http://cache-node-3:8000
+    depends_on:
+      cache-node-1:
+        condition: service_healthy
+      cache-node-2:
+        condition: service_healthy
+      cache-node-3:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
     restart: unless-stopped
     healthcheck:
       test:
@@ -17,7 +69,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://localhost:8000/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));",
+          "fetch('http://127.0.0.1:8001/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));",
         ]
       interval: 10s
       timeout: 3s

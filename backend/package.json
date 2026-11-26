@@ -15,6 +15,7 @@
     "start:gateway": "npm --workspace gateway-service run start",
     "dev": "npm --workspace cache-node run dev",
     "dev:gateway": "npm --workspace gateway-service run dev",
+    "simulate": "node workload-simulator/src/cli.js",
     "test": "npm test --workspaces --if-present",
     "test:cache": "npm --workspace cache-node test",
     "test:gateway": "npm --workspace gateway-service test"

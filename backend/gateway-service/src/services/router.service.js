@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ServiceUnavailableError } from "@cachegrid/common/errors";
 
 export class RouterService {
@@ -8,7 +9,7 @@ export class RouterService {
     this.#registry = registry;
   }
 
-  selectNode({ excludeNodeId = null } = {}) {
+  selectNode({ key, excludeNodeId = null } = {}) {
     const healthy = this.#registry
       .getHealthyNodes()
       .filter((node) => node.nodeId !== excludeNodeId);
@@ -17,8 +18,22 @@ export class RouterService {
       throw new ServiceUnavailableError();
     }
 
-    const node = healthy[this.#nextIndex % healthy.length];
+    if (key !== undefined && key !== null) {
+      const normalizedKey = String(key);
+      return healthy
+        .map((node) => ({
+          node,
+          score: createHash("sha256")
+            .update(`${normalizedKey}\0${node.nodeId}`)
+            .digest("hex"),
+        }))
+        .reduce((selected, candidate) =>
+          candidate.score > selected.score ? candidate : selected,
+        ).node;
+    }
+
+    const selected = healthy[this.#nextIndex % healthy.length];
     this.#nextIndex = (this.#nextIndex + 1) % healthy.length;
-    return node;
+    return selected;
   }
 }

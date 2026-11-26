@@ -110,7 +110,10 @@ export function createCacheProxyRouter({
 
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
-        node = router.selectNode({ excludeNodeId: excludedNodeId });
+        node = router.selectNode({
+          key: req.params.key,
+          excludeNodeId: excludedNodeId,
+        });
         const result = await forward(
           node,
           method,

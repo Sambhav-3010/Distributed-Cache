@@ -55,10 +55,13 @@ cd backend
 npm run start:gateway
 ```
 
-The gateway listens on `http://localhost:8001` and routes to healthy nodes from
-`CACHE_NODES` (default `node-1=http://localhost:8000`). It performs round-robin
-routing, bounded health checks, retry only for idempotent reads, token-bucket
-rate limiting and returns `503` when no node is healthy.
+The gateway listens on `http://localhost:8001` and routes keys to healthy nodes
+from `CACHE_NODES` (default `node-1=http://localhost:8000`). Deterministic
+rendezvous hashing keeps each key on the same node while the healthy node set is
+unchanged. Nodes still have independent in-memory stores: there is no replication,
+so a node failure or restart can make its keys unavailable or move them to a new
+node. The gateway also performs bounded health checks, retries only idempotent
+reads, applies token-bucket rate limiting and returns `503` when no node is healthy.
 
 ## Test
 
@@ -129,6 +132,21 @@ curl "http://localhost:8001/api/v1/ai/evidence?from=2026-10-22T10:00:00Z"
 ```bash
 docker compose up --build
 ```
+
+Compose starts three independent cache nodes and the gateway. The gateway waits
+for all three nodes to pass their health checks before starting. The local
+endpoints are `http://localhost:8001` (gateway), `http://localhost:8000`
+(node 1), `http://localhost:8002` (node 2), and `http://localhost:8003`
+(node 3). Check the live cluster with:
+
+```bash
+curl "http://localhost:8001/api/v1/cluster/status"
+```
+
+Cache keys are routed consistently, but data is not replicated or persisted.
+Stop a node to see health status and routing change; keys owned by that node
+will not be recoverable until replication is implemented. Stop the stack with
+`docker compose down`.
 
 ## Documentation
 
