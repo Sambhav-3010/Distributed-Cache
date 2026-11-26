@@ -14,6 +14,7 @@ function createCacheService({ config, metrics, events }) {
     capacity: config.capacity,
     defaultTtlSeconds: config.defaultTtlSeconds,
     evictionPolicy: config.evictionPolicy,
+    persistencePath: config.persistencePath,
     onEviction: () => {
       metrics.recordEviction();
       events.add({

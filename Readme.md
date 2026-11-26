@@ -61,8 +61,11 @@ rendezvous hashing keeps each key on the same node while the healthy node set is
 unchanged. `REPLICATION_FACTOR` defaults to `1` (single copy). Set it to `2` to
 synchronously write each key to its two deterministic owners; writes then
 require both owners healthy, while reads can fall back to the surviving copy.
-This does not provide disk persistence or
-automatic resynchronization after a node restart. The gateway also performs
+Cache nodes can persist snapshots when `CACHE_PERSISTENCE_PATH` is set. The
+local cluster launcher and Compose enable per-node persistence; a standalone
+node remains in-memory unless configured. Persistence preserves entries and
+their remaining TTL across restarts, but does not automatically copy data to a
+different node. The gateway also performs
 bounded health checks, retries only idempotent reads, applies token-bucket rate
 limiting and returns `503` when required replicas are unavailable.
 
@@ -125,8 +128,10 @@ npm run start:cluster
 ```
 
 The launcher starts three cache processes, waits for each health check, then
-starts the gateway with `REPLICATION_FACTOR=2`. The dashboard and API use the
-same local URLs as the Compose setup. Press `Ctrl+C` to stop all four processes.
+starts the gateway with `REPLICATION_FACTOR=2`. Each node stores its snapshot in
+`backend/.cachegrid-data/`, so entries survive process restarts. The dashboard
+and API use the same local URLs as the Compose setup. Press `Ctrl+C` to stop all
+four processes.
 
 Inspect the replication state with:
 
@@ -170,9 +175,10 @@ Compose enables synchronous two-copy replication. Each key has two deterministic
 owners; writes require both owners to be healthy, and reads fall back to the
 other owner if one copy is unavailable. A failed write can still leave a partial
 copy if a node fails during the operation; the gateway returns `503` and records
-the failure. Restarted nodes lose their local in-memory copy and are not
-automatically resynchronized, though reads can use the surviving copy. Data is
-not persisted to disk. Inspect replication health at
+the failure. Each node stores data in its own Docker volume, so its local copy
+survives a container restart. Volumes are removed by `docker compose down -v`.
+A node still does not automatically fetch writes missed while it was down;
+reads can use the surviving copy. Inspect replication health at
 `http://localhost:8001/api/v1/cluster/replication`. Stop the stack with
 `docker compose down`.
 

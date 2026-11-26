@@ -14,6 +14,7 @@ export const config = {
   capacity: integerFromEnv("CACHE_CAPACITY", 10000),
   defaultTtlSeconds: integerFromEnv("CACHE_DEFAULT_TTL_SECONDS", 300),
   evictionPolicy: policyFromEnv(),
+  persistencePath: process.env.CACHE_PERSISTENCE_PATH ?? null,
   cleanupIntervalMs: integerFromEnv("CACHE_CLEANUP_INTERVAL_MS", 60000),
   eventLimit: integerFromEnv("EVENT_HISTORY_LIMIT", 500),
   alertIntervalMs: integerFromEnv("ALERT_INTERVAL_MS", 10000),

@@ -69,6 +69,7 @@ try {
       NODE_ENV: "development",
       PORT: String(node.port),
       CACHE_NODE_ID: node.id,
+      CACHE_PERSISTENCE_PATH: `.cachegrid-data/${node.id}.json`,
     });
   }
 

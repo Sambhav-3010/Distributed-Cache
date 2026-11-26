@@ -23,8 +23,11 @@ services:
       NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-1
+      CACHE_PERSISTENCE_PATH: /data/cache.json
     ports:
       - "8000:8000"
+    volumes:
+      - cache-node-1-data:/data
 
   cache-node-2:
     <<: *cache-node
@@ -32,8 +35,11 @@ services:
       NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-2
+      CACHE_PERSISTENCE_PATH: /data/cache.json
     ports:
       - "8002:8000"
+    volumes:
+      - cache-node-2-data:/data
 
   cache-node-3:
     <<: *cache-node
@@ -41,8 +47,11 @@ services:
       NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-3
+      CACHE_PERSISTENCE_PATH: /data/cache.json
     ports:
       - "8003:8000"
+    volumes:
+      - cache-node-3-data:/data
 
   gateway:
     build:
@@ -76,3 +85,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 5s
+
+volumes:
+  cache-node-1-data:
+  cache-node-2-data:
+  cache-node-3-data:

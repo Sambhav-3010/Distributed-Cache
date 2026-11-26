@@ -36,5 +36,7 @@ hosted dashboard, set `VITE_API_BASE_URL` to the gateway API base, for example
 `https://cache.example.com/api/v1`.
 
 The dashboard reports point-in-time counters, including replication health and
-write outcomes. Counters reset when services restart. Replicas remain in memory;
-there is no disk persistence or automatic resynchronization of a restarted node.
+write outcomes. Counters reset when services restart. Cache entries persist on
+disk when each node has `CACHE_PERSISTENCE_PATH` configured (enabled by the
+local cluster launcher and Compose). A restarted node does not automatically
+fetch writes it missed while it was down.

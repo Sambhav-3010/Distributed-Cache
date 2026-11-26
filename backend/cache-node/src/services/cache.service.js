@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
 function normalizePolicy(policy) {
   return String(policy ?? "LRU").toUpperCase() === "LFU" ? "LFU" : "LRU";
 }
@@ -10,6 +14,7 @@ export class CacheService {
   #clock;
   #onEviction;
   #onExpiration;
+  #persistencePath;
 
   constructor({
     capacity = 10000,
@@ -18,6 +23,7 @@ export class CacheService {
     clock = () => Date.now(),
     onEviction = () => {},
     onExpiration = () => {},
+    persistencePath = null,
   } = {}) {
     this.#capacity = Math.max(1, Number(capacity) || 1);
     this.#defaultTtlSeconds = Number(defaultTtlSeconds) || 0;
@@ -25,6 +31,8 @@ export class CacheService {
     this.#clock = clock;
     this.#onEviction = onEviction;
     this.#onExpiration = onExpiration;
+    this.#persistencePath = persistencePath || null;
+    this.#restore();
   }
 
   get capacity() {
@@ -43,7 +51,11 @@ export class CacheService {
     const now = this.#clock();
     let existing = this.#store.get(key);
 
-    if (existing?.expiresAt !== null && existing?.expiresAt !== undefined && existing.expiresAt <= now) {
+    if (
+      existing?.expiresAt !== null &&
+      existing?.expiresAt !== undefined &&
+      existing.expiresAt <= now
+    ) {
       this.#store.delete(key);
       this.#onExpiration();
       existing = null;
@@ -79,6 +91,7 @@ export class CacheService {
       this.#store.set(key, entry);
     }
 
+    this.#persist();
     return this.#toPublicEntry(entry);
   }
 
@@ -92,6 +105,7 @@ export class CacheService {
     if (entry.expiresAt !== null && entry.expiresAt <= now) {
       this.#store.delete(key);
       this.#onExpiration();
+      this.#persist();
       return null;
     }
 
@@ -115,10 +129,13 @@ export class CacheService {
     if (entry.expiresAt !== null && entry.expiresAt <= this.#clock()) {
       this.#store.delete(key);
       this.#onExpiration();
+      this.#persist();
       return false;
     }
 
-    return this.#store.delete(key);
+    const deleted = this.#store.delete(key);
+    if (deleted) this.#persist();
+    return deleted;
   }
 
   exists(key) {
@@ -131,6 +148,7 @@ export class CacheService {
 
   clear() {
     this.#store.clear();
+    this.#persist();
   }
 
   cleanupExpired() {
@@ -145,6 +163,7 @@ export class CacheService {
       }
     }
 
+    if (removed > 0) this.#persist();
     return removed;
   }
 
@@ -193,5 +212,53 @@ export class CacheService {
         entry.expiresAt === null ? null : new Date(entry.expiresAt).toISOString(),
       frequency: entry.frequency,
     };
+  }
+
+  #restore() {
+    if (!this.#persistencePath) return;
+    let snapshot;
+    try {
+      snapshot = JSON.parse(readFileSync(this.#persistencePath, "utf8"));
+    } catch (error) {
+      if (error.code === "ENOENT") return;
+      throw new Error(`Unable to load cache snapshot: ${error.message}`, { cause: error });
+    }
+    if (snapshot?.version !== 1 || !Array.isArray(snapshot.entries)) {
+      throw new Error(`Unsupported or invalid cache snapshot at ${this.#persistencePath}`);
+    }
+
+    const now = this.#clock();
+    for (const entry of snapshot.entries) {
+      if (
+        typeof entry?.key !== "string" || typeof entry.value !== "string" ||
+        !Number.isFinite(entry.createdAt) || !Number.isFinite(entry.lastAccessedAt) ||
+        (entry.expiresAt !== null && !Number.isFinite(entry.expiresAt)) ||
+        !Number.isFinite(entry.frequency)
+      ) {
+        throw new Error(`Invalid cache entry in snapshot at ${this.#persistencePath}`);
+      }
+      if (entry.expiresAt !== null && entry.expiresAt <= now) continue;
+      this.#store.set(entry.key, entry);
+    }
+
+    while (this.#store.size > this.#capacity) this.#evictOne();
+    this.#persist();
+  }
+
+  #persist() {
+    if (!this.#persistencePath) return;
+    const directory = dirname(this.#persistencePath);
+    const temporaryPath = `${this.#persistencePath}.${process.pid}.${randomUUID()}.tmp`;
+    try {
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        temporaryPath,
+        JSON.stringify({ version: 1, entries: [...this.#store.values()] }),
+        "utf8",
+      );
+      renameSync(temporaryPath, this.#persistencePath);
+    } catch (error) {
+      throw new Error(`Unable to persist cache snapshot: ${error.message}`, { cause: error });
+    }
   }
 }
