@@ -1,0 +1,60 @@
+# 02 — System Architecture
+
+## Principles
+1. Node.js owns correctness-critical behavior.
+2. Python hosts AI workflows separately.
+3. Build telemetry before AI.
+4. Use explicit versioned HTTP/JSON contracts first.
+5. Add distribution incrementally.
+6. Require human approval for operational changes.
+7. Propagate request IDs and expose metrics/events.
+
+## Logical architecture
+```text
+React Dashboard ───────┬────────────── AI Operations API
+                       │                       │
+                       ▼                       ▼
+                  API Gateway             Python AI Service
+                       │                       │
+              ┌────────┴────────┐           LangGraph
+              ▼                 ▼              │
+        Rate Limiter       Cache Router     Analytics /
+                                │           Anomaly /
+                         ┌──────┼──────┐    Optimization /
+                         ▼      ▼      ▼    Incident nodes
+                       Node 1 Node 2 Node 3
+                         │      │      │
+                         └──────┴──────┘
+                                ▼
+                       Metrics + Events
+```
+This is a target architecture, not a demand to create every service in Sprint 1.
+
+## Responsibilities
+- **Gateway:** public API, validation, request ID, routing and error mapping; no cache algorithm logic.
+- **Rate limiter:** deterministic request policy. Initially can be a gateway module.
+- **Router:** node registry/health, node selection, timeouts and routing events.
+- **Cache node:** local store, TTL, eviction, health and local statistics.
+- **Monitoring:** aggregate metrics, recent events and incident timeline; initially can be embedded.
+- **AI service:** bounded read-only tools, LangGraph workflows, evidence-backed answers; no direct cache mutation.
+- **Frontend:** actual cluster state, metrics, events, cache explorer and AI console.
+
+## Runtime model
+Each cache node is a Node.js process running Express. Cache state is held in a
+process-local `Map`, while async HTTP handling keeps the event loop responsive.
+Cache operations are synchronous and deterministic; no shared mutable global
+state is exposed across modules.
+
+## Communication
+Start with HTTP/JSON and polling. Add SSE/WebSocket for live updates only when useful. Add a broker only when event volume, durability or multiple consumers justify it.
+
+## Failure boundaries
+- AI outage must not affect cache requests.
+- Model timeout must not block cache operations.
+- Missing metrics produce “insufficient evidence.”
+- Node restart loses in-memory data unless replication/recovery is later implemented.
+- If no nodes are healthy, return a clear `503`.
+- Approved changes still pass Node.js validation and are audited.
+
+## Security boundaries
+AI tools may call specific read-only telemetry APIs. Never grant arbitrary shell, unrestricted SQL, arbitrary URL-fetch or direct mutation access. Treat event text and telemetry as untrusted data.
