@@ -68,9 +68,9 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 **Done:** behavior matches tests and documentation. Defer rather than fake it if time is short.
 
 ## Sprint 9 — AI service foundation
-- [ ] FastAPI and typed schemas.
-- [ ] Read-only telemetry clients.
-- [ ] Timeouts, validation, fake-tool tests.
+- [x] FastAPI service, health endpoint and typed evidence schema.
+- [~] Bounded read-only gateway evidence client; broader telemetry tools remain.
+- [~] Timeouts and request validation are implemented; fake-tool tests have not been added or run.
 - [ ] Configurable model integration.
 **Done:** one question can be answered using actual telemetry.
 

@@ -37,8 +37,8 @@ its acceptance criteria have been verified.
 - [ ] AI operations screens and approval workflow
 
 ## AI operations
-- [ ] Python/FastAPI service and typed API schemas
-- [ ] Bounded read-only telemetry clients and evidence-backed ask workflow
+- [x] Python/FastAPI service, typed evidence schema and health endpoint
+- [~] Bounded read-only gateway evidence client; evidence-backed ask workflow remains
 - [ ] Anomaly investigation, incident timeline and evaluation fixtures
 - [ ] Allowlisted recommendations with pending/approved/rejected/applied lifecycle
 - [ ] Node.js validation, audit and apply endpoint for approved recommendations
@@ -46,7 +46,7 @@ its acceptance criteria have been verified.
 ## Delivery and verification
 - [x] Cache-node and gateway Dockerfiles; Compose runs a three-node replicated cluster
 - [x] Per-node persistent Docker volumes and readiness health checks
-- [ ] Python AI and frontend in Compose
+- [~] AI service Dockerfile exists; Python AI and frontend are not in Compose
 - [ ] CI for backend, frontend and AI service
 - [ ] End-to-end demo and measured workload/failure scenarios
 - [ ] Run the test suites and verify a clean-checkout setup
