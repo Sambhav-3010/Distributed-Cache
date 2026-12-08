@@ -10,6 +10,7 @@ backend/
   common-library/         # Shared errors, events, IDs and latency helpers
   cache-node/             # Express cache node (port 8000)
   gateway-service/        # Routing, rate limiting and cluster monitoring (port 8001)
+ai-service/               # Python/FastAPI read-only AI operations foundation
 frontend/                 # React + Vite + TypeScript dashboard
 Doc/                      # Design, API contracts, testing strategy and sprints
 docker-compose.yml
@@ -68,6 +69,32 @@ their remaining TTL across restarts, but does not automatically copy data to a
 different node. The gateway also performs
 bounded health checks, retries only idempotent reads, applies token-bucket rate
 limiting and returns `503` when required replicas are unavailable.
+
+## Run the AI operations foundation
+
+The Python service currently exposes health and a bounded, read-only proxy to
+gateway evidence. It does not yet generate AI answers or change cache
+configuration.
+
+```bash
+cd ai-service
+python -m venv .venv
+# Activate the virtual environment, then:
+pip install -r requirements.txt
+```
+
+On macOS/Linux, start it with:
+
+```bash
+PYTHONPATH=src CACHEGRID_GATEWAY_URL=http://localhost:8001 \
+  .venv/bin/uvicorn cachegrid_ai.main:app --reload --port 8010
+```
+
+On Windows PowerShell, set `$env:PYTHONPATH = "src"` and
+`$env:CACHEGRID_GATEWAY_URL = "http://localhost:8001"`, then run
+`.venv\\Scripts\\uvicorn.exe cachegrid_ai.main:app --reload --port 8010`.
+Check `http://localhost:8010/health` and
+`http://localhost:8010/api/v1/ai/evidence` after starting the gateway.
 
 ## Test
 
