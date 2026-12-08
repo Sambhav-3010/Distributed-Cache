@@ -1,10 +1,11 @@
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Query
 
+from .ask_workflow import summarize_evidence
 from .gateway_client import GatewayClientError, GatewayEvidenceClient
-from .schemas import EvidencePackage
+from .schemas import AskRequest, AskResponse, EvidencePackage
 
 
 def create_app(gateway_url: str | None = None) -> FastAPI:
@@ -25,19 +26,39 @@ def create_app(gateway_url: str | None = None) -> FastAPI:
         to_time: datetime | None = Query(default=None, alias="to"),
         limit: int = Query(default=200, ge=1, le=500),
     ) -> EvidencePackage:
-        if from_time and to_time and from_time > to_time:
+        normalized_from = _as_utc(from_time) if from_time else None
+        normalized_to = _as_utc(to_time) if to_time else None
+        if normalized_from and normalized_to and normalized_from > normalized_to:
             raise HTTPException(status_code=400, detail="from must be earlier than or equal to to")
         try:
             return await client.get_evidence(
                 investigation_id=investigation_id,
-                from_time=from_time.isoformat() if from_time else None,
-                to_time=to_time.isoformat() if to_time else None,
+                from_time=normalized_from.isoformat() if normalized_from else None,
+                to_time=normalized_to.isoformat() if normalized_to else None,
                 limit=limit,
             )
         except GatewayClientError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
 
+    @app.post("/api/v1/ai/ask", response_model=AskResponse)
+    async def ask(request: AskRequest) -> AskResponse:
+        to_time = datetime.now(timezone.utc)
+        from_time = to_time - timedelta(minutes=request.timeRangeMinutes)
+        try:
+            evidence_package = await client.get_evidence(
+                from_time=from_time.isoformat(), to_time=to_time.isoformat()
+            )
+        except GatewayClientError as error:
+            raise HTTPException(status_code=502, detail=str(error)) from error
+        return summarize_evidence(request.question, evidence_package)
+
     return app
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 app = create_app()

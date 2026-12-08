@@ -21,3 +21,30 @@ class EvidencePackage(BaseModel):
     timeRange: TimeRange
     facts: dict[str, Any]
     limitations: list[str]
+
+
+class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=2000)
+    timeRangeMinutes: int = Field(default=15, ge=1, le=1440)
+
+
+class EvidenceReference(BaseModel):
+    evidenceId: str
+    kind: str
+    observedAt: datetime
+
+
+class Finding(BaseModel):
+    statement: str
+    evidenceIds: list[str]
+
+
+class AskResponse(BaseModel):
+    analysisMode: str
+    investigationId: str
+    answer: str
+    findings: list[Finding]
+    evidence: list[EvidenceReference]
+    limitations: list[str]

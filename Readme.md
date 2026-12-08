@@ -95,6 +95,9 @@ On Windows PowerShell, set `$env:PYTHONPATH = "src"` and
 `.venv\\Scripts\\uvicorn.exe cachegrid_ai.main:app --reload --port 8010`.
 Check `http://localhost:8010/health` and
 `http://localhost:8010/api/v1/ai/evidence` after starting the gateway.
+`POST http://localhost:8010/api/v1/ai/ask` accepts a question and
+`timeRangeMinutes`; its current `EVIDENCE_ONLY` response summarizes observed
+metrics/events and lists limitations. It does not infer causes or use a model.
 
 ## Test
 

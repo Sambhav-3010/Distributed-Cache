@@ -75,7 +75,7 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 **Done:** one question can be answered using actual telemetry.
 
 ## Sprint 10 — LangGraph workflows
-- [ ] Operator question workflow.
+- [~] Evidence-only operator ask summary exists; model-backed intent analysis remains.
 - [ ] Anomaly investigation.
 - [ ] Incident timeline/summary.
 - [ ] Evidence references and limitations.
