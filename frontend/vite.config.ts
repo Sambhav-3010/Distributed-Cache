@@ -12,6 +12,11 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': process.env.VITE_GATEWAY_URL ?? 'http://localhost:8001',
+      '/ai': {
+        target: process.env.VITE_AI_SERVICE_URL ?? 'http://localhost:8010',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/ai/, ''),
+      },
     },
   },
 })

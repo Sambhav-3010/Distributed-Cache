@@ -57,7 +57,8 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 ## Sprint 7 — React dashboard
 - [x] React + TypeScript dashboard with typed API client.
 - [x] Overview, cache explorer, cluster/node metrics and event timeline.
-- [~] Node health cards exist; graphical topology, historical charts and policy editing remain.
+- [x] Node health cards, route distribution topology, session-only charts and rate-limit policy editing.
+- [~] Evidence-only ask/investigation UI exists; recommendation approval UI waits for guarded backend endpoints.
 - [x] Loading, empty and error states; displayed metrics come from gateway APIs.
 **Done:** dashboard reflects backend behavior.
 

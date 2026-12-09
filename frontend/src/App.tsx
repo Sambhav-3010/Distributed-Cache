@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { deleteCacheEntry, getCacheEntry, getDashboardData, putCacheEntry, type CacheEntry, type DashboardData, type NodeInfo } from './lib/cachegridApi'
+import { MetricHistoryPanel, type MetricPoint } from './components/MetricHistoryPanel'
+import { RateLimitPolicyPanel } from './components/RateLimitPolicyPanel'
+import { TopologyPanel } from './components/TopologyPanel'
+import { AIOperationsPanel } from './components/AIOperationsPanel'
 
 const REFRESH_MS = 5_000
+const MAX_HISTORY_POINTS = 72
 const LAST_CACHE_KEY_STORAGE = 'cachegrid.lastCacheKey'
 
 function readLastCacheKey() {
@@ -53,6 +58,7 @@ function App() {
   const [loadError, setLoadError] = useState('')
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState<string | null>(null)
+  const [history, setHistory] = useState<MetricPoint[]>([])
   const [eventFilter, setEventFilter] = useState('ALL')
   const [restoreKey] = useState(readLastCacheKey)
   const [key, setKey] = useState(restoreKey)
@@ -66,7 +72,17 @@ function App() {
   const refresh = useCallback(async (manual = false) => {
     if (manual) setIsRefreshing(true)
     try {
-      setData(await getDashboardData())
+      const nextData = await getDashboardData()
+      setData(nextData)
+      setHistory((current) => {
+        const point = {
+          at: nextData.metrics.generatedAt,
+          hitRate: nextData.metrics.cluster.hitRate,
+          gatewayP95Ms: nextData.metrics.gateway.latency.p95Ms,
+        }
+        if (current.at(-1)?.at === point.at) return current
+        return [...current, point].slice(-MAX_HISTORY_POINTS)
+      })
       setLastUpdated(new Date().toISOString())
       setLoadError('')
     } catch (error) {
@@ -150,7 +166,10 @@ function App() {
         <nav className="side-nav" aria-label="Main navigation">
           <a className="nav-link active" href="#overview" aria-label="Overview"><ActivityIcon />Overview</a>
           <a className="nav-link" href="#cache-explorer" aria-label="Cache explorer"><DatabaseIcon />Cache explorer</a>
-          <a className="nav-link" href="#nodes" aria-label="Nodes"><LayersIcon />Nodes</a>
+          <a className="nav-link" href="#topology" aria-label="Cluster topology"><LayersIcon />Topology</a>
+          <a className="nav-link" href="#history" aria-label="Metric history"><ActivityIcon />History</a>
+          <a className="nav-link" href="#rate-limits" aria-label="Rate-limit policy"><DatabaseIcon />Rate limits</a>
+          <a className="nav-link" href="#ai-operations" aria-label="AI operations"><ActivityIcon />AI operations</a>
           <a className="nav-link" href="#events" aria-label="Event timeline"><ClockIcon />Event timeline</a>
         </nav>
         <div className="sidebar-bottom"><span className="sidebar-dot" />Local environment<span className="sidebar-version">v0.1</span></div>
@@ -180,6 +199,21 @@ function App() {
             <section className="panel nodes-panel" id="nodes"><PanelHeading eyebrow="INFRASTRUCTURE" title="Cache nodes" action={<span className="panel-count">{available} healthy</span>} /><div className="node-list">{nodes.length ? nodes.map((node) => <NodeCard key={node.nodeId} node={node} />) : <EmptyState title="No nodes to show" detail="Configured cache nodes will appear here." />}</div></section>
             <section className="panel traffic-panel"><PanelHeading eyebrow="TRAFFIC" title="Request activity" action={<span className="live-indicator"><i />LIVE</span>} />{cluster ? <><div className="traffic-total">{formatNumber(cluster.requestsTotal)}<span> requests handled by cache nodes</span></div><div className="traffic-meter" aria-label={`${cluster.hitRate}% cache hit rate`}><span style={{ width: `${Math.min(100, Math.max(0, cluster.hitRate))}%` }} /></div><div className="traffic-legend"><span><i className="legend-hit" />Hits <strong>{formatNumber(cluster.hitsTotal)}</strong></span><span><i className="legend-miss" />Misses <strong>{formatNumber(cluster.missesTotal)}</strong></span></div><div className="traffic-divider" /><div className="traffic-foot"><span>Gateway errors</span><strong className={data.metrics.gateway.errorsTotal ? 'text-red' : ''}>{formatNumber(data.metrics.gateway.errorsTotal)}</strong></div><div className="traffic-foot"><span>Rate limited</span><strong>{formatNumber(data.metrics.gateway.rateLimitRejectedTotal)}</strong></div><div className="traffic-foot"><span>Rate limit policy</span><strong>{data.metrics.rateLimits.policy.capacity} tokens · {formatNumber(data.metrics.rateLimits.policy.refillPerSecond)}/sec</strong></div></> : <EmptyState title="Waiting for telemetry" detail="Traffic details appear once the gateway connects." />}</section>
           </div>
+
+          <TopologyPanel
+            nodes={nodes}
+            routesByNode={data?.metrics.gateway.routesByNode ?? {}}
+            gatewayRequests={data?.metrics.gateway.requestsTotal ?? 0}
+          />
+
+          <MetricHistoryPanel points={history} />
+
+          <RateLimitPolicyPanel
+            policy={data?.metrics.rateLimits.policy ?? null}
+            onUpdated={() => refresh(true)}
+          />
+
+          <AIOperationsPanel />
 
           <section className="panel explorer-panel" id="cache-explorer"><PanelHeading eyebrow="TOOLS" title="Cache explorer" action={<span className="panel-hint">Run operations against the live cluster</span>} /><div className="explorer-grid"><label className="field-label">KEY<input value={key} onChange={(event) => setKey(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void runCacheAction('GET') }} placeholder="e.g. session:customer-1042" /></label><label className="field-label">VALUE<input value={value} onChange={(event) => setValue(event.target.value)} placeholder="String value" /></label><label className="field-label ttl-field">TTL <span>(seconds, optional)</span><input value={ttl} onChange={(event) => setTtl(event.target.value)} inputMode="decimal" placeholder="Node default" /></label></div><div className="explorer-actions"><div className="action-buttons"><button className="button button-primary" onClick={() => void runCacheAction('PUT')} disabled={cacheBusy}>{cacheBusy ? 'Working…' : 'Store value'}</button><button className="button button-secondary" onClick={() => void runCacheAction('GET')} disabled={cacheBusy}>Retrieve</button><button className="button button-danger" onClick={() => void runCacheAction('DELETE')} disabled={cacheBusy}>Delete</button></div><div className="operation-note">Values are strings. Blank TTL uses the node default. The last key is remembered in this tab; cache data resets if its node restarts.</div></div>{(cacheError || cacheMessage) && <div className={`operation-result ${cacheError ? 'is-error' : 'is-success'}`} role="status">{cacheError || cacheMessage}</div>}{entry && <div className="entry-details"><div><span>KEY</span><code>{entry.key}</code></div><div><span>NODE</span><code>{entry.nodeId ?? '—'}</code></div><div><span>EXPIRES</span><code>{entry.expiresAt ? new Date(entry.expiresAt).toLocaleString() : 'Never'}</code></div><pre>{entry.value}</pre></div>}</section>
 

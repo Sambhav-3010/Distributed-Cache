@@ -33,8 +33,8 @@ its acceptance criteria have been verified.
 - [x] Cluster overview, cache explorer and real-time polling
 - [x] Node health cards, replication summary, traffic/rate-limit counters and event timeline
 - [x] Loading, empty, gateway error and operation error states
-- [ ] Historical metric charts, request distribution topology and rate-limit policy editor
-- [ ] AI operations screens and approval workflow
+- [x] Session-only historical charts, route distribution topology and rate-limit policy editor
+- [~] Evidence-only ask and anomaly investigation screens; recommendation approval waits for its backend lifecycle
 
 ## AI operations
 - [x] Python/FastAPI service, typed evidence schema and health endpoint

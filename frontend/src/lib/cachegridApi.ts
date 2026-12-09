@@ -1,4 +1,5 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '')
+const AI_API_BASE = (import.meta.env.VITE_AI_API_BASE_URL ?? '/ai/api/v1/ai').replace(/\/$/, '')
 
 export type CacheInfo = { capacity?: number; defaultTtlSeconds?: number; evictionPolicy?: string }
 export type NodeInfo = {
@@ -15,7 +16,13 @@ export type ClusterStatus = { generatedAt: string; clusterId: string; totalNodes
 export type ClusterMetrics = {
   generatedAt: string
   cluster: { entries: number; requestsTotal: number; hitsTotal: number; missesTotal: number; errorsTotal: number; evictionsTotal: number; expirationsTotal: number; hitRate: number; latency: { avgMs: number; p95Ms: number }; staleNodes: number }
-  gateway: { requestsTotal: number; errorsTotal: number; rateLimitRejectedTotal: number; latency: { avgMs: number; p95Ms: number } }
+  gateway: {
+    requestsTotal: number
+    errorsTotal: number
+    rateLimitRejectedTotal: number
+    latency: { avgMs: number; p95Ms: number }
+    routesByNode: Record<string, { nodeId: string; total: number; success: number; failure: number; latency: { avgMs: number; p95Ms: number } }>
+  }
   rateLimits: { policy: { capacity: number; refillPerSecond: number }; allowed: number; rejected: number }
   nodes: NodeInfo[]
 }
@@ -35,9 +42,28 @@ export type ReplicationStatus = {
   readsServedFromReplica: number
 }
 export type DashboardData = { status: ClusterStatus; metrics: ClusterMetrics; replication: ReplicationStatus; events: CacheEvent[] }
+export type RateLimitPolicy = { id: string; capacity: number; refillPerSecond: number }
+export type EvidenceFinding = { statement: string; evidenceIds: string[] }
+export type AIAskResponse = {
+  analysisMode: string
+  investigationId: string
+  answer: string
+  findings: EvidenceFinding[]
+  evidence: { evidenceId: string; kind: string; observedAt: string }[]
+  limitations: string[]
+}
+export type AIInvestigationResponse = {
+  status: string
+  investigationId: string
+  generatedAt: string
+  summary: string
+  findings: EvidenceFinding[]
+  evidence: { evidenceId: string; kind: string; observedAt: string }[]
+  limitations: string[]
+}
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+async function request<T>(path: string, init?: RequestInit, baseUrl = API_BASE): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}), ...init?.headers },
   })
@@ -76,4 +102,25 @@ export function putCacheEntry(key: string, value: string, ttlSeconds?: number) {
 
 export function deleteCacheEntry(key: string) {
   return request<void>(`/cache/${encodeURIComponent(key)}`, { method: 'DELETE' })
+}
+
+export function updateRateLimitPolicy(policy: Pick<RateLimitPolicy, 'capacity' | 'refillPerSecond'>) {
+  return request<{ policy: RateLimitPolicy; requestId: string }>('/rate-limits/policies/default', {
+    method: 'PUT',
+    body: JSON.stringify(policy),
+  })
+}
+
+export function askAI(question: string, timeRangeMinutes: number) {
+  return request<AIAskResponse>('/ask', {
+    method: 'POST',
+    body: JSON.stringify({ question, timeRangeMinutes }),
+  }, AI_API_BASE)
+}
+
+export function investigateAI(timeRangeMinutes: number) {
+  return request<AIInvestigationResponse>('/investigations', {
+    method: 'POST',
+    body: JSON.stringify({ timeRangeMinutes }),
+  }, AI_API_BASE)
 }
