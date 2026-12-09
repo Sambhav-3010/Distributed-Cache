@@ -76,7 +76,7 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 
 ## Sprint 10 — LangGraph workflows
 - [~] Evidence-only operator ask summary exists; model-backed intent analysis remains.
-- [ ] Anomaly investigation.
+- [~] One-shot summary of observed anomaly alerts exists; persisted investigations and causal analysis remain.
 - [ ] Incident timeline/summary.
 - [ ] Evidence references and limitations.
 - [ ] Scenario evaluation fixtures.

@@ -98,6 +98,8 @@ Check `http://localhost:8010/health` and
 `POST http://localhost:8010/api/v1/ai/ask` accepts a question and
 `timeRangeMinutes`; its current `EVIDENCE_ONLY` response summarizes observed
 metrics/events and lists limitations. It does not infer causes or use a model.
+`POST http://localhost:8010/api/v1/ai/investigations` returns a one-shot,
+evidence-linked summary of recorded anomaly alerts; results are not persisted.
 
 ## Test
 

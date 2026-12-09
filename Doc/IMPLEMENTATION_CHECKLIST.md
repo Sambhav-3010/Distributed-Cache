@@ -39,7 +39,7 @@ its acceptance criteria have been verified.
 ## AI operations
 - [x] Python/FastAPI service, typed evidence schema and health endpoint
 - [~] Bounded read-only gateway evidence client and evidence-only ask summary; model-backed analysis remains
-- [ ] Anomaly investigation, incident timeline and evaluation fixtures
+- [~] One-shot anomaly alert investigation with evidence references; persistence, incident timeline and evaluation fixtures remain
 - [ ] Allowlisted recommendations with pending/approved/rejected/applied lifecycle
 - [ ] Node.js validation, audit and apply endpoint for approved recommendations
 

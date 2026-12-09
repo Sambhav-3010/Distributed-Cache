@@ -5,7 +5,14 @@ from fastapi import FastAPI, HTTPException, Query
 
 from .ask_workflow import summarize_evidence
 from .gateway_client import GatewayClientError, GatewayEvidenceClient
-from .schemas import AskRequest, AskResponse, EvidencePackage
+from .investigation_workflow import investigate_evidence
+from .schemas import (
+    AskRequest,
+    AskResponse,
+    EvidencePackage,
+    InvestigationRequest,
+    InvestigationResponse,
+)
 
 
 def create_app(gateway_url: str | None = None) -> FastAPI:
@@ -51,6 +58,22 @@ def create_app(gateway_url: str | None = None) -> FastAPI:
         except GatewayClientError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
         return summarize_evidence(request.question, evidence_package)
+
+    @app.post(
+        "/api/v1/ai/investigations", response_model=InvestigationResponse
+    )
+    async def investigate(
+        request: InvestigationRequest,
+    ) -> InvestigationResponse:
+        to_time = datetime.now(timezone.utc)
+        from_time = to_time - timedelta(minutes=request.timeRangeMinutes)
+        try:
+            evidence_package = await client.get_evidence(
+                from_time=from_time.isoformat(), to_time=to_time.isoformat()
+            )
+        except GatewayClientError as error:
+            raise HTTPException(status_code=502, detail=str(error)) from error
+        return investigate_evidence(evidence_package)
 
     return app
 

@@ -48,3 +48,19 @@ class AskResponse(BaseModel):
     findings: list[Finding]
     evidence: list[EvidenceReference]
     limitations: list[str]
+
+
+class InvestigationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    timeRangeMinutes: int = Field(default=15, ge=1, le=1440)
+
+
+class InvestigationResponse(BaseModel):
+    status: str
+    investigationId: str
+    generatedAt: datetime
+    summary: str
+    findings: list[Finding]
+    evidence: list[EvidenceReference]
+    limitations: list[str]
