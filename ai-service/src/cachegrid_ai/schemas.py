@@ -24,7 +24,7 @@ class EvidencePackage(BaseModel):
 
 
 class AskRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     question: str = Field(min_length=1, max_length=2000)
     timeRangeMinutes: int = Field(default=15, ge=1, le=1440)
