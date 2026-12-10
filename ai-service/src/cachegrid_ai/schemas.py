@@ -65,10 +65,34 @@ class ModelAnswer(BaseModel):
     limitations: list[str] = Field(max_length=20)
 
 
+class RateLimitValue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    capacity: int = Field(ge=1, le=1_000_000)
+    refillPerSecond: float = Field(ge=0.001, le=10_000)
+
+
+class ModelRecommendation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposedValue: RateLimitValue
+    rationale: str = Field(min_length=1, max_length=1000)
+    expectedBenefit: str = Field(min_length=1, max_length=500)
+    confidence: float = Field(ge=0, le=1)
+    risks: list[str] = Field(min_length=1, max_length=10)
+    evidenceIds: list[str] = Field(min_length=1, max_length=30)
+
+
 class InvestigationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timeRangeMinutes: int = Field(default=15, ge=1, le=1440)
+
+
+class RecommendationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    timeRangeMinutes: int = Field(default=60, ge=1, le=1440)
 
 
 class InvestigationResponse(BaseModel):

@@ -13,6 +13,7 @@ from .schemas import (
     EvidencePackage,
     InvestigationRequest,
     InvestigationResponse,
+    RecommendationRequest,
 )
 
 
@@ -84,6 +85,26 @@ def create_app(
         except GatewayClientError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
         return investigate_evidence(evidence_package)
+
+    @app.post("/api/v1/ai/recommendations")
+    async def recommend(request: RecommendationRequest) -> dict:
+        if active_model_client is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Model-backed recommendations are unavailable until model settings are configured",
+            )
+        to_time = datetime.now(timezone.utc)
+        from_time = to_time - timedelta(minutes=request.timeRangeMinutes)
+        try:
+            evidence_package = await client.get_evidence(
+                from_time=from_time.isoformat(), to_time=to_time.isoformat()
+            )
+            proposal = await active_model_client.create_rate_limit_recommendation(
+                evidence_package
+            )
+            return await client.create_recommendation(proposal)
+        except (GatewayClientError, ModelClientError) as error:
+            raise HTTPException(status_code=502, detail=str(error)) from error
 
     return app
 

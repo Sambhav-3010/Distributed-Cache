@@ -49,3 +49,25 @@ class GatewayEvidenceClient:
             raise
         except (httpx.HTTPError, ValueError) as error:
             raise GatewayClientError("Gateway evidence request failed") from error
+
+    async def create_recommendation(self, recommendation: dict) -> dict:
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._timeout,
+                limits=self._limits,
+            ) as client:
+                response = await client.post(
+                    f"{self._base_url}/api/v1/recommendations",
+                    json=recommendation,
+                )
+                response.raise_for_status()
+                if len(response.content) > 262_144:
+                    raise GatewayClientError("Gateway recommendation response is too large")
+                result = response.json()
+                if not isinstance(result, dict):
+                    raise GatewayClientError("Gateway returned an invalid recommendation response")
+                return result
+        except GatewayClientError:
+            raise
+        except (httpx.HTTPError, ValueError) as error:
+            raise GatewayClientError("Gateway recommendation request failed") from error

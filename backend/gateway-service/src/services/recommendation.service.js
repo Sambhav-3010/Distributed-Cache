@@ -25,7 +25,16 @@ export class RecommendationService {
     this.#clock = clock;
   }
 
-  create({ actionType, proposedValue, rationale = "", evidence = [] }, requestId) {
+  create({
+    actionType,
+    proposedValue,
+    rationale = "",
+    expectedBenefit = "",
+    confidence = null,
+    risks = [],
+    evidence = [],
+    origin = "OPERATOR",
+  }, requestId) {
     if (actionType !== ALLOWED_ACTION) {
       throw new RecommendationServiceError(
         400,
@@ -37,6 +46,18 @@ export class RecommendationService {
     if (typeof rationale !== "string" || !rationale.trim() || rationale.length > 1000) {
       throw new RecommendationServiceError(400, "INVALID_RATIONALE", "Rationale must be 1 to 1000 characters");
     }
+    if (typeof expectedBenefit !== "string" || expectedBenefit.length > 500) {
+      throw new RecommendationServiceError(400, "INVALID_BENEFIT", "expectedBenefit must be at most 500 characters");
+    }
+    if (confidence !== null && (typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 1)) {
+      throw new RecommendationServiceError(400, "INVALID_CONFIDENCE", "confidence must be between 0 and 1");
+    }
+    if (!Array.isArray(risks) || risks.length > 10 || risks.some((item) => typeof item !== "string" || !item.trim() || item.length > 300)) {
+      throw new RecommendationServiceError(400, "INVALID_RISKS", "risks must contain at most 10 short statements");
+    }
+    if (!["AI", "OPERATOR"].includes(origin)) {
+      throw new RecommendationServiceError(400, "INVALID_ORIGIN", "origin must be AI or OPERATOR");
+    }
     if (!Array.isArray(evidence) || evidence.length > 30 || evidence.some((item) => typeof item !== "string" || item.length > 200)) {
       throw new RecommendationServiceError(400, "INVALID_EVIDENCE", "Evidence must be a list of at most 30 short reference IDs");
     }
@@ -46,6 +67,7 @@ export class RecommendationService {
     const recommendation = {
       recommendationId: `rec-${randomUUID()}`,
       actionType,
+      origin,
       status: "PENDING_APPROVAL",
       currentValue: {
         capacity: policy.capacity,
@@ -53,6 +75,13 @@ export class RecommendationService {
       },
       proposedValue: normalizedValue,
       rationale: rationale.trim(),
+      expectedBenefit: expectedBenefit.trim()
+        ? expectedBenefit.trim().startsWith("Hypothesis:")
+          ? expectedBenefit.trim()
+          : `Hypothesis: ${expectedBenefit.trim()}`
+        : "",
+      confidence,
+      risks: risks.map((risk) => risk.trim()),
       evidence: [...new Set(evidence)],
       createdAt: this.#clock().toISOString(),
       approvedAt: null,
@@ -70,8 +99,10 @@ export class RecommendationService {
       attributes: {
         recommendationId: recommendation.recommendationId,
         actionType,
+        origin,
         currentValue: recommendation.currentValue,
         proposedValue: normalizedValue,
+        confidence,
         evidence: recommendation.evidence,
       },
     });
