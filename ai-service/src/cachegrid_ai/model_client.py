@@ -68,12 +68,27 @@ class OpenAICompatibleModelClient:
             separators=(",", ":"),
             ensure_ascii=False,
         )
+        omitted_event_count = 0
+        while len(user_message.encode("utf-8")) > MAX_PROMPT_EVIDENCE_BYTES and prompt_data["events"]:
+            omitted = prompt_data["events"].pop()
+            omitted_event_count += 1
+            references = [
+                reference for reference in references
+                if reference.evidenceId != omitted["evidenceId"]
+            ]
+            prompt_data["omittedOlderEventCount"] = omitted_event_count
+            user_message = json.dumps(
+                {"question": question, "evidence": prompt_data},
+                separators=(",", ":"),
+                ensure_ascii=False,
+            )
         if len(user_message.encode("utf-8")) > MAX_PROMPT_EVIDENCE_BYTES:
             raise ModelClientError("Selected telemetry exceeds the model prompt size limit")
 
         request_body = {
             "model": self._model,
             "temperature": 0,
+            "max_tokens": 1200,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_message},
@@ -121,7 +136,11 @@ class OpenAICompatibleModelClient:
                 for item in model_answer.findings
             ],
             evidence=references,
-            limitations=list(dict.fromkeys([*evidence.limitations, *model_answer.limitations])),
+            limitations=list(dict.fromkeys([
+                *evidence.limitations,
+                *model_answer.limitations,
+                *([f"{omitted_event_count} older event(s) were excluded to fit the model prompt size limit."] if omitted_event_count else []),
+            ])),
         )
 
     @staticmethod

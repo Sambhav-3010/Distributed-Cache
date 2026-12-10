@@ -20,13 +20,21 @@ On PowerShell, set the environment variables with `$env:PYTHONPATH = "src"` and
 The read-only endpoints are `GET /api/v1/ai/evidence`, `POST /api/v1/ai/ask`,
 and `POST /api/v1/ai/investigations`. The ask workflow returns a deterministic
 summary of observed metrics/events with evidence references and limitations;
-its `analysisMode` is `EVIDENCE_ONLY`. Investigations summarize recorded
-anomaly alerts and are returned once without persistence. Neither workflow
-infers causes or calls a model.
+its `analysisMode` is `EVIDENCE_ONLY` by default. If all model settings are
+configured, ask responses use an OpenAI-compatible chat completions endpoint
+and return `MODEL_BACKED`. Every finding must cite IDs from the supplied
+evidence package or the request fails. Investigations summarize recorded
+anomaly alerts and are returned once without persistence.
 Both endpoints validate gateway evidence, whose response body is capped at 1
 MiB. Gateway timeouts and failures return `502` without exposing internal
 exception details.
 
-Next slices add evidence-backed ask and investigation workflows, then guarded
-recommendations. AI output remains unavailable until those workflows can cite
-observed evidence and report limitations.
+Copy `.env.example` values into the service environment to configure the model.
+All three values `CACHEGRID_AI_MODEL_URL`, `CACHEGRID_AI_MODEL`, and
+`CACHEGRID_AI_API_KEY` are required together. The URL must be the complete
+`/chat/completions` endpoint; the timeout is bounded to 1–60 seconds. Model
+responses and prompts are size-limited, event text is passed as untrusted data,
+and prompts include observed counters/events without cache values, keys or event
+attributes.
+
+Next slices add guarded recommendations and persisted investigation history.
