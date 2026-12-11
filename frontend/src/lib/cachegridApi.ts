@@ -61,6 +61,25 @@ export type AIInvestigationResponse = {
   evidence: { evidenceId: string; kind: string; observedAt: string }[]
   limitations: string[]
 }
+export type Recommendation = {
+  recommendationId: string
+  actionType: string
+  origin: 'AI' | 'OPERATOR'
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'APPLIED'
+  currentValue: { capacity: number; refillPerSecond: number }
+  proposedValue: { capacity: number; refillPerSecond: number }
+  appliedValue?: { capacity: number; refillPerSecond: number }
+  rationale: string
+  expectedBenefit: string
+  confidence: number | null
+  risks: string[]
+  evidence: string[]
+  createdAt: string
+  approvedAt: string | null
+  rejectedAt: string | null
+  appliedAt: string | null
+  reviewedBy: string | null
+}
 
 async function request<T>(path: string, init?: RequestInit, baseUrl = API_BASE): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -123,4 +142,27 @@ export function investigateAI(timeRangeMinutes: number) {
     method: 'POST',
     body: JSON.stringify({ timeRangeMinutes }),
   }, AI_API_BASE)
+}
+
+export function createAIRecommendation(timeRangeMinutes: number) {
+  return request<Recommendation>('/recommendations', {
+    method: 'POST',
+    body: JSON.stringify({ timeRangeMinutes }),
+  }, AI_API_BASE)
+}
+
+export async function getRecommendations() {
+  const result = await request<{ recommendations: Recommendation[] }>('/recommendations?limit=100')
+  return result.recommendations
+}
+
+export function reviewRecommendation(id: string, action: 'approve' | 'reject', reviewer: string) {
+  return request<Recommendation>(`/recommendations/${encodeURIComponent(id)}/${action}`, {
+    method: 'POST',
+    body: JSON.stringify({ reviewer }),
+  })
+}
+
+export function applyRecommendation(id: string) {
+  return request<Recommendation>(`/recommendations/${encodeURIComponent(id)}/apply`, { method: 'POST' })
 }
