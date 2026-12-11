@@ -193,11 +193,14 @@ curl "http://localhost:8001/api/v1/ai/evidence?from=2026-10-22T10:00:00Z"
 docker compose up --build
 ```
 
-Compose starts three independent cache nodes and the gateway. The gateway waits
-for all three nodes to pass their health checks before starting. The local
-endpoints are `http://localhost:8001` (gateway), `http://localhost:8000`
-(node 1), `http://localhost:8002` (node 2), and `http://localhost:8003`
-(node 3). Check the live cluster with:
+Compose starts three independent cache nodes, the gateway, the AI evidence
+service, and the dashboard. The gateway waits for all cache nodes to pass
+health checks; the AI service and dashboard wait for their upstream services.
+The local endpoints are `http://localhost:3000` (dashboard),
+`http://localhost:8001` (gateway), `http://localhost:8010` (AI service),
+`http://localhost:8000` (node 1), `http://localhost:8002` (node 2), and
+`http://localhost:8003` (node 3). The AI service runs in evidence-only mode
+unless model integration is configured. Check the live cluster with:
 
 ```bash
 curl "http://localhost:8001/api/v1/cluster/status"

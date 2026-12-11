@@ -2,7 +2,7 @@
 
 Build a working vertical slice first; every sprint should end with a tested increment.
 
-Progress audit: 2026-12-09. `[x]` means implementation is present, `[~]` is
+Progress audit: 2026-12-12. `[x]` means implementation is present, `[~]` is
 partial, and `[ ]` is not present. Tests were not run during this audit; the
 sprint `Done` criteria therefore remain unverified even where tasks are checked.
 
@@ -92,18 +92,16 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 **Done:** no configuration change without explicit approval and Node.js validation.
 
 ## Sprint 12 — Delivery
-- [x] Dockerfiles and Compose include gateway plus three cache nodes with readiness checks and per-node volumes.
-- [ ] Add frontend and AI service to Compose.
-- [ ] CI for Node.js/Python/frontend.
+- [x] Dockerfiles and Compose include gateway, three cache nodes, AI service and frontend.
+- [x] CI workflow covers backend tests, frontend lint/build and AI syntax (not yet run).
 - [ ] End-to-end demo scripts and performance measurements.
-- [ ] Update diagrams, README and known limitations.
+- [~] README and known limitations updated; diagrams and final verification remain.
 **Done:** clean-checkout setup works and tests pass.
 
 **Prioritization:** correctness, metrics, routing and a real dashboard come before complex replication or multiple AI agents.
 
 ## Current next slice
-Start Sprint 9 with a Python/FastAPI AI service foundation: typed contracts,
-health endpoint and bounded read-only telemetry client. Keep AI output disabled
-until evidence-grounded workflows and evaluation fixtures are in place. Continue
-in separate commits for the service foundation, evidence workflows, guarded
-recommendations, UI additions and delivery verification.
+Continue Sprint 11 with a configurable, evidence-grounded model client and
+evaluation fixtures. Then implement the guarded recommendation lifecycle,
+persisted investigations and replica recovery. Compose now includes the AI
+service and dashboard; CI and runtime checks still need to be run.

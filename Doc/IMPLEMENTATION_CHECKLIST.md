@@ -1,9 +1,13 @@
 # CacheGrid Implementation Checklist
 
-Progress audit: 2026-12-09. `[x]` means implementation is present in the
+Progress audit: 2026-12-12. `[x]` means implementation is present in the
 repository; `[~]` means partial; `[ ]` means not implemented. Tests may exist
 without having been run in this audit, so a checked item does not claim that
 its acceptance criteria have been verified.
+
+The frontend build was attempted during this audit but could not run because
+frontend dependencies were absent and the npm registry request failed. The
+lockfile install was not completed; no test suites were run.
 
 ## Foundation and cache engine
 - [x] Repository README, npm workspace and setup instructions
@@ -46,16 +50,17 @@ its acceptance criteria have been verified.
 ## Delivery and verification
 - [x] Cache-node and gateway Dockerfiles; Compose runs a three-node replicated cluster
 - [x] Per-node persistent Docker volumes and readiness health checks
-- [~] AI service Dockerfile exists; Python AI and frontend are not in Compose
-- [ ] CI for backend, frontend and AI service
+- [x] Compose includes gateway, three cache nodes, AI evidence service and frontend
+- [x] CI workflow installs dependencies, runs backend tests, builds/lints frontend and checks AI syntax (workflow not yet run)
 - [ ] End-to-end demo and measured workload/failure scenarios
 - [ ] Run the test suites and verify a clean-checkout setup
 - [ ] Authentication, TLS, secret management and durable audit storage for public deployment
 
 ## Next implementation slices
-1. AI service foundation: FastAPI app, health endpoint, typed schemas and bounded
-   read-only gateway client. Do not return generated answers until a model/tool
-   workflow can ground them in evidence.
-2. Evidence-backed ask and anomaly investigation workflows with fixed fixtures.
-3. Guarded recommendations, Node.js validation/audit and dashboard approval UI.
-4. Historical charts/topology, Compose integration, CI and end-to-end verification.
+1. Add configurable model-backed analysis with bounded prompts, strict response
+   schemas, evidence citation validation and evaluation scenarios.
+2. Implement guarded recommendations with explicit review, Node.js validation,
+   audit records and dashboard approval controls.
+3. Persist investigations and build incident timelines from event/metric history.
+4. Add replica repair/resync and shared rate-limit state; then verify clean-checkout,
+   CI and Compose failure scenarios.

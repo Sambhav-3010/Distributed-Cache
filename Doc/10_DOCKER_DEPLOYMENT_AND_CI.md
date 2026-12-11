@@ -44,17 +44,20 @@ workspace; `npm test` delegates to the cache node's `node --test` suite.
 - Use optional Compose profiles for AI if needed.
 - Never commit secrets; bound resource use and log volume.
 
-The current `docker-compose.yml` builds the gateway and three independent cache
-nodes, waits for each node's `/health` check, enables two-copy synchronous
-replication, and mounts a separate persistent volume for each node. The React
-dashboard and planned Python AI service are not included in Compose yet. Use
-`npm run start:cluster` from `backend/` for the equivalent local Node.js cluster.
+The current `docker-compose.yml` builds three independent cache nodes, the
+gateway, the Python AI service and the React dashboard. It waits for upstream
+health checks, enables two-copy synchronous replication and mounts a separate
+persistent volume for each cache node. The dashboard is available at
+`http://localhost:3000` and proxies `/api/` and `/ai/` to the backend services.
+The AI service uses evidence-only mode by default. Use `npm run start:cluster`
+from `backend/` for the local Node.js cluster without the dashboard or AI API.
 
 ## CI stages
-Checkout → Node.js install/lint/tests → Python lint/tests → frontend
-lint/build → container build → Compose integration tests → publish approved
-artifacts. Jenkins can remain on host port 8080; do not bind another service
-there.
+`.github/workflows/ci.yml` installs locked Node.js dependencies and runs backend
+tests, lints/builds the frontend, and installs the AI dependencies before
+checking Python syntax. Container builds and Compose integration checks remain
+future CI stages. Jenkins can remain on host port 8080; do not bind another
+service there.
 
 ## Observability
 Structured stdout logs, request IDs, health endpoints, metrics, model
