@@ -101,7 +101,7 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 **Prioritization:** correctness, metrics, routing and a real dashboard come before complex replication or multiple AI agents.
 
 ## Current next slice
-Continue Sprint 11 with a configurable, evidence-grounded model client and
-evaluation fixtures. Then implement the guarded recommendation lifecycle,
-persisted investigations and replica recovery. Compose now includes the AI
-service and dashboard; CI and runtime checks still need to be run.
+Continue Sprint 11 with guarded recommendations, Node.js validation and audit.
+Then persist investigations, add replica repair and shared rate-limit state.
+Compose now includes the AI service and dashboard; CI and runtime checks still
+need to be run.

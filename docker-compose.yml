@@ -93,6 +93,10 @@ services:
     environment:
       CACHEGRID_GATEWAY_URL: http://gateway:8001
       CACHEGRID_GATEWAY_TIMEOUT_SECONDS: 3
+      CACHEGRID_AI_MODEL_URL: ${CACHEGRID_AI_MODEL_URL:-}
+      CACHEGRID_AI_MODEL: ${CACHEGRID_AI_MODEL:-}
+      CACHEGRID_AI_API_KEY: ${CACHEGRID_AI_API_KEY:-}
+      CACHEGRID_AI_MODEL_TIMEOUT_SECONDS: ${CACHEGRID_AI_MODEL_TIMEOUT_SECONDS:-12}
     depends_on:
       gateway:
         condition: service_healthy

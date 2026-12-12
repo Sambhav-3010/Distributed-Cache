@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Query
 from .ask_workflow import summarize_evidence
 from .gateway_client import GatewayClientError, GatewayEvidenceClient
 from .investigation_workflow import investigate_evidence
+from .model_client import ModelClientError, OpenAICompatibleModelClient
 from .schemas import (
     AskRequest,
     AskResponse,
@@ -15,12 +16,16 @@ from .schemas import (
 )
 
 
-def create_app(gateway_url: str | None = None) -> FastAPI:
+def create_app(
+    gateway_url: str | None = None,
+    model_client: OpenAICompatibleModelClient | None = None,
+) -> FastAPI:
     app = FastAPI(title="CacheGrid AI Operations API", version="0.1.0")
     client = GatewayEvidenceClient(
         gateway_url or os.getenv("CACHEGRID_GATEWAY_URL", "http://localhost:8001"),
         timeout_seconds=float(os.getenv("CACHEGRID_GATEWAY_TIMEOUT_SECONDS", "3")),
     )
+    active_model_client = model_client or OpenAICompatibleModelClient.from_environment()
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -57,6 +62,11 @@ def create_app(gateway_url: str | None = None) -> FastAPI:
             )
         except GatewayClientError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
+        if active_model_client:
+            try:
+                return await active_model_client.analyze(request.question, evidence_package)
+            except ModelClientError as error:
+                raise HTTPException(status_code=502, detail=str(error)) from error
         return summarize_evidence(request.question, evidence_package)
 
     @app.post(

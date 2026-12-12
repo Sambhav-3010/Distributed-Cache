@@ -49,7 +49,7 @@ export function AIOperationsPanel() {
     <section className="panel ai-panel" id="ai-operations">
       <div className="panel-heading">
         <div><div className="eyebrow">EVIDENCE WORKSPACE</div><h2>AI operations</h2></div>
-        <span className="analysis-mode-badge">Evidence only</span>
+        <span className="analysis-mode-badge">{answer?.analysisMode.replaceAll('_', ' ') ?? 'Evidence only'}</span>
       </div>
       <p className="ai-description">Ask about recent telemetry or summarize recorded anomaly alerts. Results cite observed evidence and state what the current data cannot establish.</p>
       <div className="ai-controls">

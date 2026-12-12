@@ -42,7 +42,7 @@ lockfile install was not completed; no test suites were run.
 
 ## AI operations
 - [x] Python/FastAPI service, typed evidence schema and health endpoint
-- [~] Bounded read-only gateway evidence client and evidence-only ask summary; model-backed analysis remains
+- [~] Bounded evidence client and optional model client with strict schema/citation checks; provider runtime and evaluation remain unverified
 - [~] One-shot anomaly alert investigation with evidence references; persistence, incident timeline and evaluation fixtures remain
 - [ ] Allowlisted recommendations with pending/approved/rejected/applied lifecycle
 - [ ] Node.js validation, audit and apply endpoint for approved recommendations
@@ -57,10 +57,9 @@ lockfile install was not completed; no test suites were run.
 - [ ] Authentication, TLS, secret management and durable audit storage for public deployment
 
 ## Next implementation slices
-1. Add configurable model-backed analysis with bounded prompts, strict response
-   schemas, evidence citation validation and evaluation scenarios.
-2. Implement guarded recommendations with explicit review, Node.js validation,
+1. Implement guarded recommendations with explicit review, Node.js validation,
    audit records and dashboard approval controls.
-3. Persist investigations and build incident timelines from event/metric history.
-4. Add replica repair/resync and shared rate-limit state; then verify clean-checkout,
-   CI and Compose failure scenarios.
+2. Persist investigations and build incident timelines from event/metric history.
+3. Add replica repair/resync and shared rate-limit state.
+4. Evaluate model groundedness and verify clean-checkout, CI and Compose failure
+   scenarios.

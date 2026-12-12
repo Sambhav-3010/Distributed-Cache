@@ -50,6 +50,21 @@ class AskResponse(BaseModel):
     limitations: list[str]
 
 
+class ModelFinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    statement: str = Field(min_length=1, max_length=1000)
+    evidenceIds: list[str] = Field(min_length=1, max_length=20)
+
+
+class ModelAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(min_length=1, max_length=4000)
+    findings: list[ModelFinding] = Field(max_length=30)
+    limitations: list[str] = Field(max_length=20)
+
+
 class InvestigationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

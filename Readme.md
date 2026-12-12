@@ -72,8 +72,11 @@ limiting and returns `503` when required replicas are unavailable.
 
 ## Run the AI operations foundation
 
-The Python service currently exposes health and a bounded, read-only proxy to
-gateway evidence. It does not yet generate AI answers or change cache
+The Python service exposes health and bounded, read-only gateway evidence. It
+uses deterministic evidence-only summaries by default. Optional
+OpenAI-compatible model-backed asks require `CACHEGRID_AI_MODEL_URL`,
+`CACHEGRID_AI_MODEL`, and `CACHEGRID_AI_API_KEY` together; model findings are
+validated against evidence IDs before returning. It does not change cache
 configuration.
 
 ```bash
@@ -97,7 +100,9 @@ Check `http://localhost:8010/health` and
 `http://localhost:8010/api/v1/ai/evidence` after starting the gateway.
 `POST http://localhost:8010/api/v1/ai/ask` accepts a question and
 `timeRangeMinutes`; its current `EVIDENCE_ONLY` response summarizes observed
-metrics/events and lists limitations. It does not infer causes or use a model.
+metrics/events and lists limitations. When model settings are configured, ask
+responses use `MODEL_BACKED` with evidence citation validation; no model is
+called otherwise. Both modes report evidence limitations.
 `POST http://localhost:8010/api/v1/ai/investigations` returns a one-shot,
 evidence-linked summary of recorded anomaly alerts; results are not persisted.
 
