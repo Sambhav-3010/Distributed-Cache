@@ -1,9 +1,19 @@
 import { Router } from "express";
 import { errorEnvelope } from "@cachegrid/common/errors";
+import { sendRecommendationError } from "../services/recommendation.service.js";
+
+function handleRecommendation(req, res, next, operation, status = 200) {
+  try {
+    return res.status(status).json({ ...operation(), requestId: req.requestId });
+  } catch (error) {
+    return sendRecommendationError(error, req, res, next);
+  }
+}
 
 export function createClusterRouter({
   monitoring,
   rateLimiter,
+  recommendations,
   eventStreamPollMs = 2000,
 }) {
   const router = Router();
@@ -203,6 +213,43 @@ export function createClusterRouter({
       requestId: req.requestId,
     });
   });
+
+  router.get("/recommendations", (req, res) => {
+    res.json({ recommendations: recommendations.list(req.query.limit), requestId: req.requestId });
+  });
+
+  router.post("/recommendations", (req, res, next) =>
+    handleRecommendation(
+      req,
+      res,
+      next,
+      () => recommendations.create(req.body ?? {}, req.requestId),
+      201,
+    ),
+  );
+
+  router.post("/recommendations/:recommendationId/approve", (req, res, next) =>
+    handleRecommendation(req, res, next, () => recommendations.approve(
+      req.params.recommendationId,
+      req.body?.reviewer ?? "operator",
+      req.requestId,
+    )),
+  );
+
+  router.post("/recommendations/:recommendationId/reject", (req, res, next) =>
+    handleRecommendation(req, res, next, () => recommendations.reject(
+      req.params.recommendationId,
+      req.body?.reviewer ?? "operator",
+      req.requestId,
+    )),
+  );
+
+  router.post("/recommendations/:recommendationId/apply", (req, res, next) =>
+    handleRecommendation(req, res, next, () => recommendations.apply(
+      req.params.recommendationId,
+      req.requestId,
+    )),
+  );
 
   return router;
 }

@@ -7,6 +7,7 @@ import { RouterService } from "./services/router.service.js";
 import { TokenBucketRateLimiter } from "./services/rate-limiter.service.js";
 import { MonitoringService } from "./services/monitoring.service.js";
 import { ReplicationService } from "./services/replication.service.js";
+import { RecommendationService } from "./services/recommendation.service.js";
 import { createCacheProxyRouter } from "./routes/cache-proxy.routes.js";
 import { createClusterRouter } from "./routes/cluster.routes.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
@@ -21,6 +22,7 @@ export function createApp({
   rateLimiter = new TokenBucketRateLimiter(config.rateLimit),
   routerService,
   monitoring,
+  recommendations,
   fetchImpl = globalThis.fetch,
 } = {}) {
   const activeRegistry =
@@ -59,6 +61,8 @@ export function createApp({
       timeoutMs: config.healthTimeoutMs,
       fetchImpl,
     });
+  const activeRecommendations =
+    recommendations ?? new RecommendationService({ rateLimiter, events });
 
   const app = express();
   app.disable("x-powered-by");
@@ -100,6 +104,7 @@ export function createApp({
     createClusterRouter({
       monitoring: activeMonitoring,
       rateLimiter,
+      recommendations: activeRecommendations,
       eventStreamPollMs: config.eventStreamPollMs,
     }),
   );
@@ -109,6 +114,7 @@ export function createApp({
   app.locals.gatewayMetrics = gatewayMetrics;
   app.locals.events = events;
   app.locals.rateLimiter = rateLimiter;
+  app.locals.recommendations = activeRecommendations;
   app.locals.replication = replication;
 
   app.use(notFoundHandler);

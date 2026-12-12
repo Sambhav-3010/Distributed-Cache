@@ -38,14 +38,14 @@ lockfile install was not completed; no test suites were run.
 - [x] Node health cards, replication summary, traffic/rate-limit counters and event timeline
 - [x] Loading, empty, gateway error and operation error states
 - [x] Session-only historical charts, route distribution topology and rate-limit policy editor
-- [~] Evidence-only ask and anomaly investigation screens; recommendation approval waits for its backend lifecycle
+- [~] Evidence-only/model-backed ask and anomaly screens; recommendation review UI remains
 
 ## AI operations
 - [x] Python/FastAPI service, typed evidence schema and health endpoint
 - [~] Bounded evidence client and optional model client with strict schema/citation checks; provider runtime and evaluation remain unverified
 - [~] One-shot anomaly alert investigation with evidence references; persistence, incident timeline and evaluation fixtures remain
-- [ ] Allowlisted recommendations with pending/approved/rejected/applied lifecycle
-- [ ] Node.js validation, audit and apply endpoint for approved recommendations
+- [~] Allowlisted in-memory rate-limit recommendations with pending/approved/rejected/applied lifecycle; model generation and persistence remain
+- [x] Node.js validates and revalidates proposals, applies approved values and records lifecycle events
 
 ## Delivery and verification
 - [x] Cache-node and gateway Dockerfiles; Compose runs a three-node replicated cluster
@@ -57,9 +57,9 @@ lockfile install was not completed; no test suites were run.
 - [ ] Authentication, TLS, secret management and durable audit storage for public deployment
 
 ## Next implementation slices
-1. Implement guarded recommendations with explicit review, Node.js validation,
-   audit records and dashboard approval controls.
-2. Persist investigations and build incident timelines from event/metric history.
+1. Generate allowlisted rate-limit recommendations from model evidence and add
+   the dashboard review/approval/apply controls.
+2. Persist recommendations/investigations and build incident timelines.
 3. Add replica repair/resync and shared rate-limit state.
 4. Evaluate model groundedness and verify clean-checkout, CI and Compose failure
    scenarios.

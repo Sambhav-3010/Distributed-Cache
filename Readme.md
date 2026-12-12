@@ -154,6 +154,11 @@ return `400`.
 | `GET` | `/api/v1/rate-limits/status` | Token-bucket policy and state |
 | `GET` | `/api/v1/rate-limits/metrics` | Allowed/rejected counters |
 | `PUT` | `/api/v1/rate-limits/policies/default` | Update `capacity` or `refillPerSecond` |
+| `GET` | `/api/v1/recommendations` | List recent rate-limit recommendations |
+| `POST` | `/api/v1/recommendations` | Create a pending rate-limit policy proposal |
+| `POST` | `/api/v1/recommendations/:id/approve` | Approve a pending proposal |
+| `POST` | `/api/v1/recommendations/:id/reject` | Reject a pending proposal |
+| `POST` | `/api/v1/recommendations/:id/apply` | Apply an approved proposal after revalidation |
 
 ## Run a local replicated cluster
 

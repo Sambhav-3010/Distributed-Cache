@@ -84,10 +84,10 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 **Done:** known cases are grounded and missing evidence is handled honestly.
 
 ## Sprint 11 — Guarded recommendations
-- [ ] Allowlisted recommendation schema.
-- [ ] Pending/approved/rejected/applied states.
-- [ ] Node.js validation and audit.
-- [ ] UI approval/rejection and result verification.
+- [x] Allowlisted rate-limit proposal schema and Node.js policy validation.
+- [x] Pending/approved/rejected/applied states and lifecycle audit events.
+- [x] Approved changes are revalidated and rejected if the active policy changed.
+- [ ] Model recommendation generation and UI approval/rejection/apply controls.
 - [ ] Authorization before public deployment.
 **Done:** no configuration change without explicit approval and Node.js validation.
 
