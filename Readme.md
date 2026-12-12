@@ -77,7 +77,9 @@ uses deterministic evidence-only summaries by default. Optional
 OpenAI-compatible model-backed asks require `CACHEGRID_AI_MODEL_URL`,
 `CACHEGRID_AI_MODEL`, and `CACHEGRID_AI_API_KEY` together; model findings are
 validated against evidence IDs before returning. It does not change cache
-configuration.
+configuration directly. Optional model-backed recommendations can only create
+pending rate-limit proposals; the gateway requires separate approval and apply
+requests and revalidates the value before changing the live policy.
 
 ```bash
 cd ai-service

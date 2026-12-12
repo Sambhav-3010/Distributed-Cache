@@ -34,17 +34,18 @@ lockfile install was not completed; no test suites were run.
 
 ## Frontend
 - [x] React + TypeScript dashboard with typed `fetch` API client
+- [x] Tailwind utility styling across the dashboard and its operations panels
 - [x] Cluster overview, cache explorer and real-time polling
 - [x] Node health cards, replication summary, traffic/rate-limit counters and event timeline
 - [x] Loading, empty, gateway error and operation error states
 - [x] Session-only historical charts, route distribution topology and rate-limit policy editor
-- [~] Evidence-only/model-backed ask and anomaly screens; recommendation review UI remains
+- [x] Evidence-only/model-backed ask and anomaly screens plus recommendation review, approval and apply actions
 
 ## AI operations
 - [x] Python/FastAPI service, typed evidence schema and health endpoint
 - [~] Bounded evidence client and optional model client with strict schema/citation checks; provider runtime and evaluation remain unverified
 - [~] One-shot anomaly alert investigation with evidence references; persistence, incident timeline and evaluation fixtures remain
-- [~] Allowlisted in-memory rate-limit recommendations with pending/approved/rejected/applied lifecycle; model generation and persistence remain
+- [~] Allowlisted in-memory rate-limit recommendations with model generation and pending/approved/rejected/applied lifecycle; persistence and identity authorization remain
 - [x] Node.js validates and revalidates proposals, applies approved values and records lifecycle events
 
 ## Delivery and verification
@@ -57,9 +58,8 @@ lockfile install was not completed; no test suites were run.
 - [ ] Authentication, TLS, secret management and durable audit storage for public deployment
 
 ## Next implementation slices
-1. Generate allowlisted rate-limit recommendations from model evidence and add
-   the dashboard review/approval/apply controls.
-2. Persist recommendations/investigations and build incident timelines.
-3. Add replica repair/resync and shared rate-limit state.
-4. Evaluate model groundedness and verify clean-checkout, CI and Compose failure
+1. Persist recommendations/investigations and build incident timelines.
+2. Add replica repair/resync and shared rate-limit state.
+3. Add identity authorization, evaluate model groundedness and verify clean-checkout,
+   CI and Compose failure
    scenarios.

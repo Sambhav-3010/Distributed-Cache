@@ -87,7 +87,7 @@ sprint `Done` criteria therefore remain unverified even where tasks are checked.
 - [x] Allowlisted rate-limit proposal schema and Node.js policy validation.
 - [x] Pending/approved/rejected/applied states and lifecycle audit events.
 - [x] Approved changes are revalidated and rejected if the active policy changed.
-- [ ] Model recommendation generation and UI approval/rejection/apply controls.
+- [~] Model can generate allowlisted rate-limit proposals and dashboard exposes approve/reject/apply; persistence and identity authorization remain.
 - [ ] Authorization before public deployment.
 **Done:** no configuration change without explicit approval and Node.js validation.
 
