@@ -10,4 +10,7 @@
   </parent>
   <artifactId>cachegrid-common</artifactId>
   <name>CacheGrid Common</name>
+  <dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
+  </dependencies>
 </project>

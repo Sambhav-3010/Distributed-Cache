@@ -8,9 +8,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
     private final String nodeId;
+    private final CacheService cache;
+    private final CacheMetricsService metrics;
 
-    public HealthController(@Value("${cachegrid.node-id:cache-node}") String nodeId) {
+    public HealthController(
+            @Value("${cachegrid.node-id:node-1}") String nodeId,
+            CacheService cache,
+            CacheMetricsService metrics) {
         this.nodeId = nodeId;
+        this.cache = cache;
+        this.metrics = metrics;
     }
 
     @GetMapping("/health")
@@ -20,6 +27,7 @@ public class HealthController {
 
     @GetMapping("/api/v1/health")
     public Map<String, String> apiHealth() {
-        return Map.of("status", "UP", "nodeId", nodeId);
+        return Map.of("status", "UP", "nodeId", nodeId, "entries", cache.size(),
+                "uptimeSeconds", metrics.snapshot(cache.size()).get("uptimeSeconds"));
     }
 }

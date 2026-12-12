@@ -12,4 +12,8 @@ management:
       exposure:
         include: health,info
 cachegrid:
-  node-id: ${CACHE_NODE_ID:cache-node}
+  node-id: ${CACHE_NODE_ID:node-1}
+  capacity: ${CACHE_CAPACITY:10000}
+  default-ttl-seconds: ${CACHE_DEFAULT_TTL_SECONDS:300}
+  eviction-policy: ${CACHE_EVICTION_POLICY:LRU}
+  persistence-path: ${CACHE_PERSISTENCE_PATH:}

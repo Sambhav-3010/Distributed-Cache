@@ -5,10 +5,11 @@ project. `cache-node` and `gateway-service` are separate applications, and
 `common-library` will hold shared API contracts. React and the Python AI
 service remain separate processes.
 
-The migration is staged so each service can preserve its existing HTTP
-contract before deployment switches over. The existing Node services remain
-the active runtime until the Java cache node, gateway, Compose setup, and
-operator instructions have all been migrated.
+The cache-node module now includes the existing cache HTTP routes, TTL and
+LRU/LFU behavior, capacity eviction, request IDs, metrics, and atomic snapshots.
+The gateway and deployment remain on Node.js while their replacements are
+migrated. The existing Node services remain the active runtime until both
+applications and the Compose setup have been migrated.
 
 Build from this directory with `mvn verify`; run each application with
 `mvn -pl cache-node spring-boot:run` or
