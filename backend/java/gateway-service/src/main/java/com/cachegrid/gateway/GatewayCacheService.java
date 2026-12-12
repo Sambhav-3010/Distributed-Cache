@@ -24,15 +24,17 @@ public class GatewayCacheService {
     private final NodeRegistry registry;
     private final ConsistentHashRouter router;
     private final GatewayProperties properties;
+    private final GatewayReplicationMetrics replicationMetrics;
     private final JsonMapper jsonMapper;
     private final HttpClient httpClient;
     private final Object[] keyLocks = new Object[LOCK_COUNT];
 
     public GatewayCacheService(NodeRegistry registry, ConsistentHashRouter router,
-            GatewayProperties properties, JsonMapper jsonMapper) {
+            GatewayProperties properties, JsonMapper jsonMapper, GatewayReplicationMetrics replicationMetrics) {
         this.registry = registry;
         this.router = router;
         this.properties = properties;
+        this.replicationMetrics = replicationMetrics;
         this.jsonMapper = jsonMapper;
         this.httpClient = HttpClient.newBuilder().build();
         for (int index = 0; index < keyLocks.length; index++) keyLocks[index] = new Object();
@@ -72,6 +74,7 @@ public class GatewayCacheService {
             }
         }
         if (!failed.isEmpty()) throw replicationFailure(owners, succeeded, failed);
+        replicationMetrics.recordWriteSuccess();
         return withMetadata(primaryResponse, owners, requestId, true, false);
     }
 
@@ -98,8 +101,11 @@ public class GatewayCacheService {
                 NodeResponse response = forward(node, "GET", cachePath(key), null, requestId);
                 lastNode = node;
                 if (response.status() >= 200 && response.status() < 300) {
+                    boolean servedByReplica = !candidates.isEmpty()
+                            && !node.nodeId().equals(candidates.getFirst().nodeId());
+                    if (servedByReplica) replicationMetrics.recordReplicaRead();
                     return withMetadata(response, candidates, requestId, false,
-                            !candidates.isEmpty() && !node.nodeId().equals(candidates.getFirst().nodeId()));
+                            servedByReplica);
                 }
                 if (response.status() == 404) {
                     if (properties.getReplicationFactor() <= 1) {
@@ -187,6 +193,7 @@ public class GatewayCacheService {
     private ApiException replicationFailure(List<NodeRegistry.NodeState> owners,
             List<NodeRegistry.NodeState> succeeded, List<String> failed) {
         boolean partial = !succeeded.isEmpty();
+        replicationMetrics.recordWrite(partial);
         return new ApiException(503, partial ? "PARTIAL_REPLICATION_FAILURE" : "REPLICATION_UNAVAILABLE",
                 partial ? "The write reached only some replicas" : "The write could not reach every required replica",
                 Map.of("replicationFactor", owners.size(),

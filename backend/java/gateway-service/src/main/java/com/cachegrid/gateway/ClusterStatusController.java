@@ -1,0 +1,65 @@
+package com.cachegrid.gateway;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class ClusterStatusController {
+    private final NodeRegistry registry;
+    private final GatewayProperties properties;
+    private final GatewayReplicationMetrics replicationMetrics;
+
+    public ClusterStatusController(NodeRegistry registry, GatewayProperties properties,
+            GatewayReplicationMetrics replicationMetrics) {
+        this.registry = registry;
+        this.properties = properties;
+        this.replicationMetrics = replicationMetrics;
+    }
+
+    @GetMapping("/api/v1/cluster/status")
+    public Map<String, Object> status() {
+        List<NodeRegistry.NodeState> nodes = registry.allNodes();
+        int healthy = (int) nodes.stream().filter(NodeRegistry.NodeState::isHealthy).count();
+        return Map.of(
+                "generatedAt", Instant.now(),
+                "clusterId", properties.getClusterId(),
+                "totalNodes", nodes.size(),
+                "healthyNodes", healthy,
+                "nodes", nodes.stream().map(node -> {
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("nodeId", node.nodeId());
+                    details.put("baseUrl", node.baseUrl());
+                    details.put("status", node.status());
+                    details.put("lastHeartbeatAt", node.lastHeartbeatAt());
+                    details.put("consecutiveFailures", node.consecutiveFailures());
+                    details.put("lastError", node.lastError());
+                    return details;
+                }).toList());
+    }
+
+    @GetMapping("/api/v1/cluster/replication")
+    public Map<String, Object> replication() {
+        List<NodeRegistry.NodeState> nodes = registry.allNodes();
+        int healthy = (int) nodes.stream().filter(NodeRegistry.NodeState::isHealthy).count();
+        int configuredFactor = Math.max(1, properties.getReplicationFactor());
+        int effectiveFactor = Math.min(configuredFactor, nodes.size());
+        String state = nodes.size() < configuredFactor ? "INSUFFICIENT_NODES"
+                : healthy < nodes.size() ? "DEGRADED" : "HEALTHY";
+        return Map.of(
+                "generatedAt", Instant.now(),
+                "mode", effectiveFactor > 1 ? "SYNCHRONOUS" : "SINGLE_COPY",
+                "configuredFactor", configuredFactor,
+                "effectiveFactor", effectiveFactor,
+                "totalNodes", nodes.size(),
+                "healthyNodes", healthy,
+                "state", state,
+                "writesSucceeded", replicationMetrics.snapshot().get("writesSucceeded"),
+                "writesFailed", replicationMetrics.snapshot().get("writesFailed"),
+                "partialWrites", replicationMetrics.snapshot().get("partialWrites"),
+                "readsServedFromReplica", replicationMetrics.snapshot().get("readsServedFromReplica"));
+    }
+}

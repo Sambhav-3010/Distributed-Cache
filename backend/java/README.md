@@ -8,9 +8,10 @@ service remain separate processes.
 The cache-node module now includes the existing cache HTTP routes, TTL and
 LRU/LFU behavior, capacity eviction, request IDs, metrics, bounded event
 history/SSE, and atomic snapshots.
-The gateway module now tracks node health, routes by rendezvous hashing, and
-proxies cache operations with synchronous replica writes and read fallback.
-Cluster monitoring, rate limits and recommendations are still being migrated.
+The gateway module now tracks node health, routes by rendezvous hashing, proxies
+cache operations with synchronous replica writes and read fallback, and exposes
+initial `/api/v1/cluster/status` and `/api/v1/cluster/replication` endpoints.
+Cluster metrics, rate limits and recommendations are still being migrated.
 The existing Node services remain the active runtime until both applications
 and the Compose setup have been migrated.
 
