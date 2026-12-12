@@ -1,7 +1,7 @@
 # 02 — System Architecture
 
 ## Principles
-1. Node.js owns correctness-critical behavior.
+1. Java and Spring Boot own correctness-critical behavior (migration from Node.js is in progress).
 2. Python hosts AI workflows separately.
 3. Build telemetry before AI.
 4. Use explicit versioned HTTP/JSON contracts first.

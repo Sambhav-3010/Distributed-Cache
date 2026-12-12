@@ -1,11 +1,12 @@
 # CacheGrid
 
-CacheGrid is a distributed in-memory cache with a deterministic Node.js core, a React dashboard and a separate Python AI operations service.
+CacheGrid is a distributed in-memory cache with a Java and Spring Boot backend, a React dashboard and a separate Python AI operations service. The backend migration from Node.js is in progress.
 
 ## Project layout
 
 ```text
 backend/
+  java/                   # Spring Boot cache-node, gateway and shared Maven modules (migration target)
   package.json            # npm workspace root
   common-library/         # Shared errors, events, IDs and latency helpers
   cache-node/             # Express cache node (port 8000)
@@ -20,7 +21,15 @@ docker-compose.yml
 
 - Node.js 22 or newer
 - npm 10 or newer
+- Java 21 and Maven 3.6.3+ for the new Spring Boot modules
 - Docker only if you want to run the container image
+
+## Java backend migration
+
+The Maven project under `backend/java/` is being added in stages. Its health
+endpoints are scaffolding; the existing Node.js services remain the active
+runtime until their cache, routing, observability and recommendation behavior
+has been migrated. React and the Python AI service remain separate.
 
 ## Run the cache node
 

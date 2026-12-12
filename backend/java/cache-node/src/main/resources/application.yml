@@ -1,0 +1,15 @@
+server:
+  port: ${PORT:8000}
+spring:
+  application:
+    name: cachegrid-cache-node
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+management:
+  endpoints:
+    web:
+      base-path: /internal/actuator
+      exposure:
+        include: health,info
+cachegrid:
+  node-id: ${CACHE_NODE_ID:cache-node}

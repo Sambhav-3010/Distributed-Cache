@@ -5,6 +5,13 @@ repository; `[~]` means partial; `[ ]` means not implemented. Tests may exist
 without having been run in this audit, so a checked item does not claim that
 its acceptance criteria have been verified.
 
+## Java backend migration (started 2026-12-16)
+- [~] Spring Boot 4.2 / Java 21 Maven modules and service health scaffolds added
+- [ ] Cache behavior and existing cache-node API migrated
+- [ ] Gateway routing, replication, metrics, rate limits and recommendations migrated
+- [ ] Compose, CI, launch scripts and operator docs switched to Java
+- [ ] Remove the Node.js service runtime after parity is implemented
+
 The frontend build was attempted during this audit but could not run because
 frontend dependencies were absent and the npm registry request failed. The
 lockfile install was not completed; no test suites were run.
