@@ -16,7 +16,7 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException error, HttpServletRequest request) {
-        return response(error.status(), error.code(), error.getMessage(), request, null);
+        return response(error.status(), error.code(), error.getMessage(), request, error.details());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

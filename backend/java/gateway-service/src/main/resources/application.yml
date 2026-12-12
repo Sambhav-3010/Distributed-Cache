@@ -13,3 +13,9 @@ management:
         include: health,info
 cachegrid:
   cluster-id: ${CLUSTER_ID:cachegrid-local}
+  cache-nodes: ${CACHE_NODES:node-1=http://localhost:8000}
+  replication-factor: ${REPLICATION_FACTOR:1}
+  health-interval-ms: ${NODE_HEALTH_INTERVAL_MS:5000}
+  health-timeout-ms: ${NODE_HEALTH_TIMEOUT_MS:1500}
+  failure-threshold: ${NODE_FAILURE_THRESHOLD:3}
+  router-timeout-ms: ${ROUTER_TIMEOUT_MS:3000}
