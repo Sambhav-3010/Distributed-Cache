@@ -1,6 +1,7 @@
 package com.cachegrid.cachenode;
 
 import com.cachegrid.common.ApiException;
+import com.cachegrid.common.EventStore;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -22,14 +23,17 @@ public class CacheService {
     private final CacheNodeProperties properties;
     private final CacheMetricsService metrics;
     private final JsonMapper jsonMapper;
+    private final EventStore events;
     private final int capacity;
     private final String evictionPolicy;
     private final Path persistencePath;
 
-    public CacheService(CacheNodeProperties properties, CacheMetricsService metrics, JsonMapper jsonMapper) {
+    public CacheService(CacheNodeProperties properties, CacheMetricsService metrics,
+            EventStore events, JsonMapper jsonMapper) {
         this.properties = properties;
         this.metrics = metrics;
         this.jsonMapper = jsonMapper;
+        this.events = events;
         this.capacity = Math.max(1, properties.getCapacity());
         this.evictionPolicy = "LFU".equalsIgnoreCase(properties.getEvictionPolicy()) ? "LFU" : "LRU";
         String path = properties.getPersistencePath();
@@ -46,7 +50,7 @@ public class CacheService {
         StoredEntry previous = entries.get(key);
         if (isExpired(previous, now)) {
             entries.remove(key);
-            metrics.recordExpiration();
+            recordExpiration();
             previous = null;
         }
 
@@ -76,7 +80,7 @@ public class CacheService {
         long now = System.currentTimeMillis();
         if (isExpired(entry, now)) {
             entries.remove(key);
-            metrics.recordExpiration();
+            recordExpiration();
             persist();
             return null;
         }
@@ -92,7 +96,7 @@ public class CacheService {
         if (entry == null) return false;
         if (isExpired(entry, System.currentTimeMillis())) {
             entries.remove(key);
-            metrics.recordExpiration();
+            recordExpiration();
             persist();
             return false;
         }
@@ -108,7 +112,7 @@ public class CacheService {
         int before = entries.size();
         entries.values().removeIf(entry -> {
             boolean expired = isExpired(entry, now);
-            if (expired) metrics.recordExpiration();
+            if (expired) recordExpiration();
             return expired;
         });
         int removed = before - entries.size();
@@ -123,7 +127,7 @@ public class CacheService {
     private void purgeExpired(long now) {
         entries.values().removeIf(entry -> {
             boolean expired = isExpired(entry, now);
-            if (expired) metrics.recordExpiration();
+            if (expired) recordExpiration();
             return expired;
         });
     }
@@ -142,6 +146,15 @@ public class CacheService {
         }
         entries.remove(victim);
         metrics.recordEviction();
+        events.add("CACHE_EVICTION", "INFO", "cache-node:" + properties.getNodeId(),
+                properties.getNodeId(), null, "Entry evicted because the cache reached capacity",
+                Map.of("policy", evictionPolicy));
+    }
+
+    private void recordExpiration() {
+        metrics.recordExpiration();
+        events.add("CACHE_TTL_EXPIRED", "INFO", "cache-node:" + properties.getNodeId(),
+                properties.getNodeId(), null, "Entry removed after reaching its TTL", Map.of());
     }
 
     private CacheEntry toPublicEntry(StoredEntry entry) {

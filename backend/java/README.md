@@ -6,7 +6,8 @@ project. `cache-node` and `gateway-service` are separate applications, and
 service remain separate processes.
 
 The cache-node module now includes the existing cache HTTP routes, TTL and
-LRU/LFU behavior, capacity eviction, request IDs, metrics, and atomic snapshots.
+LRU/LFU behavior, capacity eviction, request IDs, metrics, bounded event
+history/SSE, and atomic snapshots.
 The gateway and deployment remain on Node.js while their replacements are
 migrated. The existing Node services remain the active runtime until both
 applications and the Compose setup have been migrated.

@@ -17,3 +17,5 @@ cachegrid:
   default-ttl-seconds: ${CACHE_DEFAULT_TTL_SECONDS:300}
   eviction-policy: ${CACHE_EVICTION_POLICY:LRU}
   persistence-path: ${CACHE_PERSISTENCE_PATH:}
+  cleanup-interval-ms: ${CACHE_CLEANUP_INTERVAL_MS:60000}
+  event-history-limit: ${EVENT_HISTORY_LIMIT:500}

@@ -1,11 +1,9 @@
 package com.cachegrid.cachenode;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -33,8 +31,4 @@ public class CacheObservabilityController {
                 "metrics", metrics.snapshot(cache.size()));
     }
 
-    @GetMapping("/events")
-    public Map<String, Object> events(@RequestParam(defaultValue = "100") int limit) {
-        return Map.of("generatedAt", Instant.now(), "nodeId", properties.getNodeId(), "events", List.of());
-    }
 }

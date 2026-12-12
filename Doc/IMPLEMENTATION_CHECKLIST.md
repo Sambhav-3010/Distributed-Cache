@@ -7,7 +7,7 @@ its acceptance criteria have been verified.
 
 ## Java backend migration (started 2026-12-16)
 - [~] Spring Boot 4.2 / Java 21 Maven modules and service health scaffolds added
-- [~] Java cache API, TTL, LRU/LFU, metrics and snapshot persistence implemented; runtime and build verification remain
+- [~] Java cache API, TTL, LRU/LFU, metrics, bounded events and SSE implemented; runtime and build verification remain
 - [ ] Gateway routing, replication, metrics, rate limits and recommendations migrated
 - [ ] Compose, CI, launch scripts and operator docs switched to Java
 - [ ] Remove the Node.js service runtime after parity is implemented
