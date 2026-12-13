@@ -14,33 +14,36 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/api/v1/cache")
 public class GatewayCacheController {
     private final GatewayCacheService cache;
+    private final GatewayRequestMetrics metrics;
 
-    public GatewayCacheController(GatewayCacheService cache) {
+    public GatewayCacheController(GatewayCacheService cache, GatewayRequestMetrics metrics) {
         this.cache = cache;
+        this.metrics = metrics;
     }
 
     @PutMapping("/{key}")
     public ResponseEntity<Object> put(@PathVariable String key,
             @Valid @RequestBody CacheWriteRequest body, HttpServletRequest request) {
-        GatewayCacheService.OperationResult result = cache.put(
-                validateKey(key), body.value(), body.ttlSeconds(), requestId(request));
+        GatewayCacheService.OperationResult result = measure(() -> cache.put(
+                validateKey(key), body.value(), body.ttlSeconds(), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @GetMapping("/{key}")
     public ResponseEntity<Object> get(@PathVariable String key, HttpServletRequest request) {
-        GatewayCacheService.OperationResult result = cache.get(validateKey(key), requestId(request));
+        GatewayCacheService.OperationResult result = measure(() -> cache.get(validateKey(key), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @DeleteMapping("/{key}")
     public ResponseEntity<Object> delete(@PathVariable String key, HttpServletRequest request) {
-        GatewayCacheService.OperationResult result = cache.delete(validateKey(key), requestId(request));
+        GatewayCacheService.OperationResult result = measure(() -> cache.delete(validateKey(key), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
@@ -49,6 +52,18 @@ public class GatewayCacheController {
             throw new ApiException(400, "INVALID_INPUT", "Key must not be null or empty");
         }
         return key.trim();
+    }
+
+    private GatewayCacheService.OperationResult measure(Supplier<GatewayCacheService.OperationResult> operation) {
+        long started = System.nanoTime();
+        boolean success = false;
+        try {
+            GatewayCacheService.OperationResult result = operation.get();
+            success = result.status() < 400;
+            return result;
+        } finally {
+            metrics.record((System.nanoTime() - started) / 1_000_000.0, success);
+        }
     }
 
     private static String requestId(HttpServletRequest request) {
