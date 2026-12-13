@@ -37,6 +37,8 @@ public class ClusterStatusController {
                     details.put("lastHeartbeatAt", node.lastHeartbeatAt());
                     details.put("consecutiveFailures", node.consecutiveFailures());
                     details.put("lastError", node.lastError());
+                    details.put("cache", node.cache());
+                    details.put("metrics", node.metrics());
                     return details;
                 }).toList());
     }

@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,10 +20,12 @@ import org.springframework.stereotype.Service;
 public class NodeRegistry {
     private final GatewayProperties properties;
     private final HttpClient httpClient;
+    private final JsonMapper jsonMapper;
     private final List<NodeState> nodes;
 
-    public NodeRegistry(GatewayProperties properties) {
+    public NodeRegistry(GatewayProperties properties, JsonMapper jsonMapper) {
         this.properties = properties;
+        this.jsonMapper = jsonMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(properties.getHealthTimeoutMs()))
                 .build();
@@ -69,13 +73,19 @@ public class NodeRegistry {
 
     private void checkHealth(NodeState node) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(node.baseUrl() + "/health"))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(node.baseUrl() + "/api/v1/status"))
                     .timeout(Duration.ofMillis(properties.getHealthTimeoutMs()))
                     .GET()
                     .build();
-            HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                markSuccess(node.nodeId());
+                JsonNode status = jsonMapper.readTree(response.body());
+                synchronized (this) {
+                    node.cache = status.path("cache");
+                    node.metrics = status.path("metrics");
+                    node.lastStatusAt = Instant.now();
+                    markSuccess(node.nodeId());
+                }
             } else {
                 markFailure(node.nodeId(), "health endpoint returned " + response.statusCode());
             }
@@ -106,6 +116,9 @@ public class NodeRegistry {
         private volatile int consecutiveFailures;
         private volatile Instant lastHeartbeatAt;
         private volatile String lastError;
+        private volatile JsonNode cache;
+        private volatile JsonNode metrics;
+        private volatile Instant lastStatusAt;
 
         private NodeState(String nodeId, String baseUrl) {
             this.nodeId = nodeId;
@@ -118,6 +131,9 @@ public class NodeRegistry {
         public int consecutiveFailures() { return consecutiveFailures; }
         public Instant lastHeartbeatAt() { return lastHeartbeatAt; }
         public String lastError() { return lastError; }
+        public JsonNode cache() { return cache; }
+        public JsonNode metrics() { return metrics; }
+        public Instant lastStatusAt() { return lastStatusAt; }
         public boolean isHealthy() { return "UP".equals(status); }
     }
 }
