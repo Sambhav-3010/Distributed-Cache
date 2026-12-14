@@ -13,12 +13,14 @@ public class ClusterMetricsController {
     private final NodeRegistry registry;
     private final GatewayProperties properties;
     private final GatewayRequestMetrics requestMetrics;
+    private final TokenBucketRateLimiter rateLimiter;
 
     public ClusterMetricsController(NodeRegistry registry, GatewayProperties properties,
-            GatewayRequestMetrics requestMetrics) {
+            GatewayRequestMetrics requestMetrics, TokenBucketRateLimiter rateLimiter) {
         this.registry = registry;
         this.properties = properties;
         this.requestMetrics = requestMetrics;
+        this.rateLimiter = rateLimiter;
     }
 
     @GetMapping("/api/v1/cluster/metrics")
@@ -46,11 +48,14 @@ public class ClusterMetricsController {
         cluster.put("latency", requestMetrics.snapshot().get("latency"));
         cluster.put("staleNodes", nodes.size() - availableMetrics.size());
 
-        Map<String, Object> gateway = requestMetrics.snapshot();
+        Map<String, Object> gateway = new LinkedHashMap<>(requestMetrics.snapshot());
+        Map<String, Object> rateLimitSnapshot = rateLimiter.snapshot();
+        gateway.put("rateLimitRejectedTotal", rateLimitSnapshot.get("rejected"));
         return Map.of("generatedAt", Instant.now(), "clusterId", properties.getClusterId(),
                 "cluster", cluster, "gateway", gateway,
-                "rateLimits", Map.of("allowed", 0, "rejected", 0,
-                        "policy", Map.of("capacity", 60, "refillPerSecond", 1)),
+                "rateLimits", Map.of("allowed", rateLimitSnapshot.get("allowed"),
+                        "rejected", rateLimitSnapshot.get("rejected"),
+                        "policy", rateLimitSnapshot.get("policy")),
                 "nodes", nodes.stream().map(node -> {
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("nodeId", node.nodeId());

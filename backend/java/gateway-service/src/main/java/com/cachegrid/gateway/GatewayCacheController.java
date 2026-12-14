@@ -3,6 +3,7 @@ package com.cachegrid.gateway;
 import com.cachegrid.common.ApiException;
 import com.cachegrid.common.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -21,28 +22,34 @@ import java.util.function.Supplier;
 public class GatewayCacheController {
     private final GatewayCacheService cache;
     private final GatewayRequestMetrics metrics;
+    private final RateLimitController rateLimits;
 
-    public GatewayCacheController(GatewayCacheService cache, GatewayRequestMetrics metrics) {
+    public GatewayCacheController(GatewayCacheService cache, GatewayRequestMetrics metrics,
+            RateLimitController rateLimits) {
         this.cache = cache;
         this.metrics = metrics;
+        this.rateLimits = rateLimits;
     }
 
     @PutMapping("/{key}")
     public ResponseEntity<Object> put(@PathVariable String key,
-            @Valid @RequestBody CacheWriteRequest body, HttpServletRequest request) {
+            @Valid @RequestBody CacheWriteRequest body, HttpServletRequest request, HttpServletResponse response) {
+        rateLimits.requireCapacity(request, response);
         GatewayCacheService.OperationResult result = measure(() -> cache.put(
                 validateKey(key), body.value(), body.ttlSeconds(), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @GetMapping("/{key}")
-    public ResponseEntity<Object> get(@PathVariable String key, HttpServletRequest request) {
+    public ResponseEntity<Object> get(@PathVariable String key, HttpServletRequest request, HttpServletResponse response) {
+        rateLimits.requireCapacity(request, response);
         GatewayCacheService.OperationResult result = measure(() -> cache.get(validateKey(key), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @DeleteMapping("/{key}")
-    public ResponseEntity<Object> delete(@PathVariable String key, HttpServletRequest request) {
+    public ResponseEntity<Object> delete(@PathVariable String key, HttpServletRequest request, HttpServletResponse response) {
+        rateLimits.requireCapacity(request, response);
         GatewayCacheService.OperationResult result = measure(() -> cache.delete(validateKey(key), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
