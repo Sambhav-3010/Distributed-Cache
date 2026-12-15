@@ -1,6 +1,7 @@
 package com.cachegrid.gateway;
 
 import com.cachegrid.common.ApiException;
+import com.cachegrid.common.EventStore;
 import com.cachegrid.common.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,19 +24,21 @@ public class GatewayCacheController {
     private final GatewayCacheService cache;
     private final GatewayRequestMetrics metrics;
     private final RateLimitController rateLimits;
+    private final EventStore events;
 
     public GatewayCacheController(GatewayCacheService cache, GatewayRequestMetrics metrics,
-            RateLimitController rateLimits) {
+            RateLimitController rateLimits, EventStore events) {
         this.cache = cache;
         this.metrics = metrics;
         this.rateLimits = rateLimits;
+        this.events = events;
     }
 
     @PutMapping("/{key}")
     public ResponseEntity<Object> put(@PathVariable String key,
             @Valid @RequestBody CacheWriteRequest body, HttpServletRequest request, HttpServletResponse response) {
         rateLimits.requireCapacity(request, response);
-        GatewayCacheService.OperationResult result = measure(() -> cache.put(
+        GatewayCacheService.OperationResult result = measure("put", () -> cache.put(
                 validateKey(key), body.value(), body.ttlSeconds(), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
@@ -43,14 +46,14 @@ public class GatewayCacheController {
     @GetMapping("/{key}")
     public ResponseEntity<Object> get(@PathVariable String key, HttpServletRequest request, HttpServletResponse response) {
         rateLimits.requireCapacity(request, response);
-        GatewayCacheService.OperationResult result = measure(() -> cache.get(validateKey(key), requestId(request)));
+        GatewayCacheService.OperationResult result = measure("get", () -> cache.get(validateKey(key), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @DeleteMapping("/{key}")
     public ResponseEntity<Object> delete(@PathVariable String key, HttpServletRequest request, HttpServletResponse response) {
         rateLimits.requireCapacity(request, response);
-        GatewayCacheService.OperationResult result = measure(() -> cache.delete(validateKey(key), requestId(request)));
+        GatewayCacheService.OperationResult result = measure("delete", () -> cache.delete(validateKey(key), requestId(request)));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
@@ -61,16 +64,28 @@ public class GatewayCacheController {
         return key.trim();
     }
 
-    private GatewayCacheService.OperationResult measure(Supplier<GatewayCacheService.OperationResult> operation) {
+    private GatewayCacheService.OperationResult measure(String operationName,
+            Supplier<GatewayCacheService.OperationResult> operation) {
         long started = System.nanoTime();
         boolean success = false;
         try {
             GatewayCacheService.OperationResult result = operation.get();
             success = result.status() < 400;
+            recordEvent(operationName, success, result.status());
             return result;
+        } catch (RuntimeException error) {
+            recordEvent(operationName, false, 500);
+            throw error;
         } finally {
             metrics.record((System.nanoTime() - started) / 1_000_000.0, success);
         }
+    }
+
+    private void recordEvent(String operation, boolean succeeded, int status) {
+        events.add("CACHE_" + operation.toUpperCase() + (succeeded ? "_SUCCEEDED" : "_FAILED"),
+                succeeded ? "INFO" : "WARN", "gateway-cache", null, null,
+                "Cache " + operation + (succeeded ? " completed" : " failed"),
+                java.util.Map.of("httpStatus", status));
     }
 
     private static String requestId(HttpServletRequest request) {
