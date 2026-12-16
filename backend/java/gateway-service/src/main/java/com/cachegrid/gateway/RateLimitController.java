@@ -21,10 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class RateLimitController {
     private final TokenBucketRateLimiter limiter;
     private final EventStore events;
+    private final GatewayRequestMetrics requestMetrics;
 
-    public RateLimitController(TokenBucketRateLimiter limiter, EventStore events) {
+    public RateLimitController(TokenBucketRateLimiter limiter, EventStore events, GatewayRequestMetrics requestMetrics) {
         this.limiter = limiter;
         this.events = events;
+        this.requestMetrics = requestMetrics;
     }
 
     @GetMapping("/status")
@@ -45,6 +47,7 @@ public class RateLimitController {
 
     public void requireCapacity(HttpServletRequest request, HttpServletResponse response) {
         TokenBucketRateLimiter.Decision decision = limiter.consume(request.getRemoteAddr());
+        requestMetrics.recordRateLimit(decision.allowed());
         response.setHeader("x-ratelimit-limit", Integer.toString(decision.limit()));
         response.setHeader("x-ratelimit-remaining", Integer.toString(decision.remaining()));
         if (!decision.allowed()) {

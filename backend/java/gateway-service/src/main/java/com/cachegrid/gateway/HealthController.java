@@ -8,9 +8,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
     private final String clusterId;
+    private final NodeRegistry registry;
 
-    public HealthController(@Value("${cachegrid.cluster-id:cachegrid-local}") String clusterId) {
+    public HealthController(@Value("${cachegrid.cluster-id:cachegrid-local}") String clusterId,
+            NodeRegistry registry) {
         this.clusterId = clusterId;
+        this.registry = registry;
     }
 
     @GetMapping("/health")
@@ -20,7 +23,9 @@ public class HealthController {
 
     @GetMapping("/actuator/health")
     public Map<String, Object> actuatorHealth() {
+        int total = registry.allNodes().size();
+        int healthy = registry.healthyNodes().size();
         return Map.of("status", "UP", "gateway", "UP", "clusterId", clusterId,
-                "healthyNodes", 0, "totalNodes", 0);
+                "healthyNodes", healthy, "totalNodes", total);
     }
 }

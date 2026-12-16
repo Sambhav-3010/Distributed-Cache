@@ -25,16 +25,19 @@ public class GatewayCacheService {
     private final ConsistentHashRouter router;
     private final GatewayProperties properties;
     private final GatewayReplicationMetrics replicationMetrics;
+    private final GatewayRequestMetrics requestMetrics;
     private final JsonMapper jsonMapper;
     private final HttpClient httpClient;
     private final Object[] keyLocks = new Object[LOCK_COUNT];
 
     public GatewayCacheService(NodeRegistry registry, ConsistentHashRouter router,
-            GatewayProperties properties, JsonMapper jsonMapper, GatewayReplicationMetrics replicationMetrics) {
+            GatewayProperties properties, JsonMapper jsonMapper, GatewayReplicationMetrics replicationMetrics,
+            GatewayRequestMetrics requestMetrics) {
         this.registry = registry;
         this.router = router;
         this.properties = properties;
         this.replicationMetrics = replicationMetrics;
+        this.requestMetrics = requestMetrics;
         this.jsonMapper = jsonMapper;
         this.httpClient = HttpClient.newBuilder().build();
         for (int index = 0; index < keyLocks.length; index++) keyLocks[index] = new Object();
@@ -213,9 +216,17 @@ public class GatewayCacheService {
             request.header("content-type", "application/json")
                     .method(method, HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(payload)));
         }
-        HttpResponse<String> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString());
-        JsonNode body = response.body().isBlank() ? null : parseBody(response.body());
-        return new NodeResponse(response.statusCode(), body);
+        long started = System.nanoTime();
+        try {
+            HttpResponse<String> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            JsonNode body = response.body().isBlank() ? null : parseBody(response.body());
+            requestMetrics.recordRoute(node.nodeId(), response.statusCode() < 500,
+                    (System.nanoTime() - started) / 1_000_000.0);
+            return new NodeResponse(response.statusCode(), body);
+        } catch (IOException | InterruptedException error) {
+            requestMetrics.recordRoute(node.nodeId(), false, (System.nanoTime() - started) / 1_000_000.0);
+            throw error;
+        }
     }
 
     private JsonNode parseBody(String content) {
