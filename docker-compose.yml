@@ -1,15 +1,15 @@
 x-cache-node: &cache-node
   build:
-    context: ./backend
+    context: ./backend/java
     dockerfile: cache-node/Dockerfile
   restart: unless-stopped
   healthcheck:
     test:
       [
         "CMD",
-        "node",
-        "-e",
-        "fetch('http://127.0.0.1:8000/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));",
+        "curl",
+        "-fsS",
+        "http://127.0.0.1:8000/health",
       ]
     interval: 10s
     timeout: 3s
@@ -20,7 +20,6 @@ services:
   cache-node-1:
     <<: *cache-node
     environment:
-      NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-1
       CACHE_PERSISTENCE_PATH: /data/cache.json
@@ -32,7 +31,6 @@ services:
   cache-node-2:
     <<: *cache-node
     environment:
-      NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-2
       CACHE_PERSISTENCE_PATH: /data/cache.json
@@ -44,7 +42,6 @@ services:
   cache-node-3:
     <<: *cache-node
     environment:
-      NODE_ENV: production
       PORT: 8000
       CACHE_NODE_ID: node-3
       CACHE_PERSISTENCE_PATH: /data/cache.json
@@ -55,10 +52,9 @@ services:
 
   gateway:
     build:
-      context: ./backend
+      context: ./backend/java
       dockerfile: gateway-service/Dockerfile
     environment:
-      NODE_ENV: production
       PORT: 8001
       CLUSTER_ID: cachegrid-local
       REPLICATION_FACTOR: 2
@@ -77,9 +73,9 @@ services:
       test:
         [
           "CMD",
-          "node",
-          "-e",
-          "fetch('http://127.0.0.1:8001/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));",
+          "curl",
+          "-fsS",
+          "http://127.0.0.1:8001/health",
         ]
       interval: 10s
       timeout: 3s
