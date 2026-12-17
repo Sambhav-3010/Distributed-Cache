@@ -1,89 +1,56 @@
 # 03 - Backend Modules and API Contracts
 
-## npm workspaces
-```text
-backend/
-├── package.json
-├── common-library/
-├── cache-node/
-├── cache-router-service/
-├── gateway-service/
-├── rate-limiter-service/     # may start inside gateway
-└── monitoring-service/       # may start embedded
-```
-Keep the current `cache-node` runnable first. `common-library` should contain only shared DTOs, error envelopes and request-ID utilities - not business logic or application startup.
+## Maven reactor
 
-The backend root `package.json` defines the npm workspace and shared scripts. Each service is an ES module package with its own `package.json`, dependencies and tests. Pin dependency versions and verify they are released and compatible with the supported Node.js LTS at implementation time. Avoid duplicating utility code across workspaces.
-
-## Cache node structure
 ```text
-cache-node/
-├── package.json
-├── src/
-│   ├── app.js
-│   ├── server.js
-│   ├── config.js
-│   ├── errors.js
-│   ├── middleware/
-│   ├── routes/
-│   └── services/
-└── test/
+backend/java/
+├── common-library/       shared errors, request IDs and bounded events
+├── cache-node/           Spring Boot cache node (port 8000)
+├── gateway-service/      routing, replication, monitoring and admin APIs (8001)
+└── workload-simulator/  seeded LRU/LFU CLI
 ```
-`app.js` builds the Express application without opening a port, which keeps route tests fast. `server.js` starts the HTTP listener, logs the node identity and handles graceful shutdown.
+
+Build the reactor from `backend/java/` with `mvn verify`. React remains under
+`frontend/` and uses npm; AI operations remain under `ai-service/` and use
+Python/FastAPI.
+
+## Service responsibilities
+
+- **Cache node:** cache API, TTL, capacity, LRU/LFU, local snapshots, node metrics and bounded events.
+- **Gateway:** validation, request IDs, token bucket, node health, rendezvous routing, replica operations, cluster telemetry, alerts, evidence and reviewed recommendations.
+- **AI service:** read-only evidence collection, investigations, optional model-backed answers and recommendation proposals.
+- **Frontend:** cache explorer, cluster dashboard, event timeline, AI operations and recommendation approval.
 
 ## Public API base
-`/api/v1`
+
+All Java gateway endpoints use `/api/v1`.
 
 ### Cache
-`PUT /api/v1/cache/{key}`
-```json
-{"value":"Sambhav","ttlSeconds":300}
-```
-Returns key, status, expiry, node ID and request ID.
 
-`GET /api/v1/cache/{key}` returns key/value/node/request ID. Missing or expired key: `404`, code `CACHE_KEY_NOT_FOUND`.
+- `PUT /cache/{key}` with `{"value":"...","ttlSeconds":300}`
+- `GET /cache/{key}` returns entry metadata; missing keys return `404`.
+- `DELETE /cache/{key}` returns a gateway deletion result.
 
-`DELETE /api/v1/cache/{key}` returns `deleted: true|false`. Recommended idempotent delete: missing key returns `deleted:false` with `200`.
+### Cluster and monitoring
 
-### Cluster and metrics
-- `GET /api/v1/cluster/status`
-- `GET /api/v1/cluster/nodes`
-- `GET /api/v1/cluster/metrics`
-- `GET /api/v1/cluster/events?limit=100`
-- `GET /api/v1/nodes/{nodeId}/metrics`
-- `GET /api/v1/nodes/{nodeId}/health`
+- `GET /cluster/status`, `GET /cluster/nodes`, `GET /cluster/replication`
+- `GET /cluster/metrics`, `GET /cluster/events`, `GET /cluster/events/stream`
+- `GET /nodes/{nodeId}/metrics`, `GET /nodes/{nodeId}/health`
+- `GET /ai/evidence?investigationId=...&from=...&to=...&limit=200`
 
-### Rate limits
-- `GET /api/v1/rate-limits/status`
-- `GET /api/v1/rate-limits/metrics`
-- Admin: `PUT /api/v1/rate-limits/policies/{policyId}`
+### Rate limits and recommendations
 
-Rejected requests return `429` and a stable error code; include `Retry-After` if known.
+- `GET /rate-limits/status`, `GET /rate-limits/metrics`
+- `PUT /rate-limits/policies/default` with `capacity` and/or `refillPerSecond`
+- `GET /recommendations`, `POST /recommendations`
+- `POST /recommendations/{id}/approve`, `/reject`, or `/apply`
 
-### AI
-- `POST /api/v1/ai/ask`
-- `POST /api/v1/ai/investigations`
-- `GET /api/v1/ai/investigations/{id}`
-- `GET /api/v1/ai/recommendations`
-- `POST /api/v1/ai/recommendations/{id}/approve`
-- `POST /api/v1/ai/recommendations/{id}/reject`
+Rejected cache requests return `429`, a stable error code and `Retry-After`.
+Recommendation apply requires a prior approval and rejects stale policy values.
 
-## Error envelope
-```json
-{
-  "timestamp":"2026-10-22T10:00:00Z",
-  "status":404,
-  "code":"CACHE_KEY_NOT_FOUND",
-  "message":"The requested key was not found.",
-  "path":"/api/v1/cache/user:123",
-  "requestId":"req-..."
-}
-```
+## Error and security contracts
 
-Use UTC ISO-8601 timestamps, explicit metric units, separate DTOs from internal models and version breaking contracts. Do not expose stack traces or internal hostnames. Protect admin endpoints, validate payload sizes, configure timeouts/CORS and redact secrets.
-
-## Sprint 1 compatibility routes
-The implemented cache node currently exposes the Sprint 1 surface on port
-`8000`: `POST /cache?key=&value=`, `GET /cache/{key}`, `DELETE /cache/{key}`,
-`GET /health` and `GET /actuator/health`. Move these under `/api/v1` when the
-gateway is introduced.
+Errors include timestamp, HTTP status, code, message, path and request ID. APIs
+use UTC ISO-8601 timestamps and explicit metric units. Event attributes are
+bounded and secret-named fields are redacted. Admin routes still require
+authentication and authorization before public deployment.

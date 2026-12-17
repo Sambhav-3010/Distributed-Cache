@@ -1,70 +1,57 @@
 # 10 - Docker, Deployment, and CI
 
-## Deployment order
-1. Run cache node locally.
-2. Run multiple nodes on different ports.
-3. Run router/gateway.
-4. Run frontend.
-5. Run Python AI service.
-6. Add Dockerfiles/Compose once services work locally.
-7. Add CI.
-8. Add Prometheus/Grafana if useful.
+## Runtime layout
 
-## Local ports
-| Component | Port |
-|---|---:|
-| Cache node 1 | 8000 |
-| Gateway | 8001 |
-| Cache node 2 | 8002 |
-| Cache node 3 | 8003 |
-| Rate limiter if separate | 8004 |
-| Monitoring if separate | 8005 |
-| Frontend | 3000 or Vite default |
-| Jenkins | 8080 |
-| Python AI service | 8010 |
+The root Compose stack runs three Java 21 cache nodes, the Spring Boot gateway,
+the Python AI operations service, and the React dashboard. Compose uses service
+DNS names and container ports for internal traffic. Separate named volumes keep
+each cache node's local snapshot across container restarts.
 
-Within Compose, use service names and container ports, not host `localhost`.
-
-## Local runtime
 ```bash
-cd backend
-npm install
-npm start
+docker compose up --build
 ```
 
-The cache node reads `PORT` (default `8000`) and `CACHE_NODE_ID` (default
-`node-1`) from the environment. The backend `package.json` is an npm
-workspace; `npm test` delegates to the cache node's `node --test` suite.
+The dashboard is available at `http://localhost:3000`, the gateway at
+`http://localhost:8001`, the AI API at `http://localhost:8010`, and cache nodes
+at ports `8000`, `8002`, and `8003`. Stop the stack with `docker compose down`.
+Use `docker compose down -v` only when you intend to remove cached data too.
 
-## Compose principles
-- One container per independently deployed process.
-- Configure node IDs, peer URLs, limits and model settings through environment variables.
-- Add health checks and readiness-aware startup.
-- AI API key must not be required to start the Node.js cache stack.
-- Use optional Compose profiles for AI if needed.
-- Never commit secrets; bound resource use and log volume.
+## Local Java development
 
-The current `docker-compose.yml` builds three independent cache nodes, the
-gateway, the Python AI service and the React dashboard. It waits for upstream
-health checks, enables two-copy synchronous replication and mounts a separate
-persistent volume for each cache node. The dashboard is available at
-`http://localhost:3000` and proxies `/api/` and `/ai/` to the backend services.
-The AI service uses evidence-only mode by default. Use `npm run start:cluster`
-from `backend/` for the local Node.js cluster without the dashboard or AI API.
+Java 21 and Maven 3.6.3 or newer are required. From `backend/java/`, build all
+modules with `mvn verify`. To run from a clean checkout, package the selected
+application and its shared module, then launch its executable jar:
 
-## CI stages
-`.github/workflows/ci.yml` installs locked Node.js dependencies and runs backend
-tests, lints/builds the frontend, and installs the AI dependencies before
-checking Python syntax. Container builds and Compose integration checks remain
-future CI stages. Jenkins can remain on host port 8080; do not bind another
-service there.
+```bash
+mvn -pl cache-node -am package -DskipTests
+java -jar cache-node/target/cachegrid-cache-node-0.1.0-SNAPSHOT.jar
+```
 
-## Observability
-Structured stdout logs, request IDs, health endpoints, metrics, model
-latency/error telemetry and AI investigation duration. Never log API keys or
-sensitive prompt data.
+For the gateway, use `-pl gateway-service -am` and the corresponding gateway jar.
+Configure node IDs, cache URLs, replica count, rate-limit policy, and alert
+thresholds with the `CACHE_*`, `CACHE_NODES`, `REPLICATION_FACTOR`,
+`RATE_LIMIT_*`, and `ALERT_*` environment variables.
 
-## Production caveats
-Local Compose is not production HA. Public deployment needs authentication,
-secret management, TLS, resource limits, persistent audit storage and explicit
-consistency/failover guarantees.
+## CI
+
+`.github/workflows/ci.yml` runs the Maven reactor on Java 21, lints and builds the
+React application, and installs the Python AI service dependencies before
+checking its source. Java Maven modules currently have no automated test suite;
+`mvn verify` provides compilation and packaging checks. Add service-level and
+contract tests before treating CI as behavior verification.
+
+## Observability and evidence
+
+The gateway exposes cluster status, node snapshots, replication status,
+aggregated metrics, bounded merged events, an SSE stream, and a sanitized
+time-window evidence package. The Python service consumes that package for
+evidence-only investigations and optional model-backed analysis. The gateway
+evaluates deterministic alert thresholds and records transitions as events.
+
+## Operational limits
+
+This Compose deployment is a local demonstration, not production HA. Cache
+replicas do not automatically repair missed writes after a node returns.
+Rate-limit buckets and recommendation history are in memory and local to one
+gateway process. Public deployment still needs authentication, TLS, secret
+management, durable audit storage, and explicit recovery guarantees.

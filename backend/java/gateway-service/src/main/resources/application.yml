@@ -3,6 +3,10 @@ server:
 spring:
   application:
     name: cachegrid-gateway
+  task:
+    scheduling:
+      pool:
+        size: 8
   lifecycle:
     timeout-per-shutdown-phase: 10s
 management:
@@ -21,3 +25,10 @@ cachegrid:
   router-timeout-ms: ${ROUTER_TIMEOUT_MS:3000}
   rate-limit-capacity: ${RATE_LIMIT_CAPACITY:60}
   rate-limit-refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:1}
+  alert-interval-ms: ${ALERT_INTERVAL_MS:10000}
+  alert-minimum-samples: ${ALERT_MIN_SAMPLES:20}
+  alert-minimum-hit-rate-percent: ${ALERT_MIN_HIT_RATE_PERCENT:50}
+  alert-maximum-p95-ms: ${ALERT_MAX_P95_LATENCY_MS:100}
+  alert-sustained-samples: ${ALERT_SUSTAINED_SAMPLES:3}
+  alert-eviction-spike-count: ${ALERT_EVICTION_SPIKE_COUNT:50}
+  alert-rate-limit-spike-count: ${ALERT_RATE_LIMIT_REJECTION_SPIKE_COUNT:20}

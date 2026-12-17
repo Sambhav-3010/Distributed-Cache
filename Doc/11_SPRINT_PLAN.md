@@ -6,6 +6,9 @@ Progress audit: 2026-12-12. `[x]` means implementation is present, `[~]` is
 partial, and `[ ]` is not present. Tests were not run during this audit; the
 sprint `Done` criteria therefore remain unverified even where tasks are checked.
 
+This sprint plan describes the initial Node.js implementation and is retained
+as history. The Java migration status is tracked in `IMPLEMENTATION_CHECKLIST.md`.
+
 ## Sprint 0 — Baseline
 - [x] Cache node implementation and local run instructions are present (runtime not verified in this audit).
 - [x] Add README, `.gitignore`, `.env.example` and npm workspace scripts.

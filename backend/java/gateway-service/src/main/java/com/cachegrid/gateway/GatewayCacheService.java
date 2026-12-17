@@ -77,7 +77,7 @@ public class GatewayCacheService {
             }
         }
         if (!failed.isEmpty()) throw replicationFailure(owners, succeeded, failed);
-        replicationMetrics.recordWriteSuccess();
+        if (properties.getReplicationFactor() > 1) replicationMetrics.recordWriteSuccess();
         return withMetadata(primaryResponse, owners, requestId, true, false);
     }
 
@@ -175,6 +175,7 @@ public class GatewayCacheService {
             }
         }
         if (!failed.isEmpty()) throw replicationFailure(owners, succeeded, failed);
+        if (properties.getReplicationFactor() > 1) replicationMetrics.recordWriteSuccess();
         return new OperationResult(200, Map.of("key", key, "deleted", deleted,
                 "nodeId", primary.nodeId(), "requestId", requestId));
     }
@@ -196,7 +197,7 @@ public class GatewayCacheService {
     private ApiException replicationFailure(List<NodeRegistry.NodeState> owners,
             List<NodeRegistry.NodeState> succeeded, List<String> failed) {
         boolean partial = !succeeded.isEmpty();
-        replicationMetrics.recordWrite(partial);
+        if (properties.getReplicationFactor() > 1) replicationMetrics.recordWrite(partial);
         return new ApiException(503, partial ? "PARTIAL_REPLICATION_FAILURE" : "REPLICATION_UNAVAILABLE",
                 partial ? "The write reached only some replicas" : "The write could not reach every required replica",
                 Map.of("replicationFactor", owners.size(),

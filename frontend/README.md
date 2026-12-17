@@ -7,21 +7,22 @@ The dashboard and its panels use Tailwind CSS utility classes for styling.
 
 ## Run locally
 
-For a single node, start the cache node and gateway from `backend/` in separate
-terminals:
+Build and start the Java cache node and gateway in separate terminals from
+`backend/java/`:
 
 ```bash
-npm start
-npm run start:gateway
+mvn -pl cache-node -am package -DskipTests
+java -jar cache-node/target/cachegrid-cache-node-0.1.0-SNAPSHOT.jar
 ```
 
-To run the local three-node replicated setup without Docker, use one terminal
-instead:
+In a second terminal, build and start the gateway:
 
 ```bash
-cd backend
-npm run start:cluster
+mvn -pl gateway-service -am package -DskipTests
+java -jar gateway-service/target/cachegrid-gateway-0.1.0-SNAPSHOT.jar
 ```
+
+For a full three-node setup with the Python AI service, use `docker compose up --build` from the repository root.
 
 In another terminal, start the dashboard:
 

@@ -1,7 +1,7 @@
 # 06 — AI Operations Design (Python + LangGraph)
 
 ## Boundary
-AI interprets actual telemetry. It does not handle cache requests or own correctness-critical decisions. Node.js owns state and validates/applies approved changes; Python orchestrates analysis; the LLM is not the source of truth.
+AI interprets actual telemetry. It does not handle cache requests or own correctness-critical decisions. The Java gateway owns state and validates/applies approved changes; Python orchestrates analysis; the LLM is not the source of truth.
 
 ## Stack
 Python + FastAPI, LangGraph for stateful workflows, LangChain selectively for model/tool integrations, Pydantic schemas, configurable provider/model, strict timeouts. Do not add a vector database on day one.
@@ -45,7 +45,7 @@ Response should contain an answer, evidence-linked findings, limitations, and an
 4. Validate action against allowlist/schema.
 5. Save as `PENDING_APPROVAL`.
 6. Wait for explicit approval/rejection.
-7. Call the Node.js admin API only after approval.
+7. Call the Java gateway admin API only after approval.
 8. Verify configuration and record outcome.
 
 ### Incident summary
@@ -61,7 +61,7 @@ Gather events and metric windows, build a timeline, separate facts from causal h
 - `get_current_cache_configuration()`
 - `get_workload_summary(time_range)`
 
-Tools call documented Node.js APIs, validate and bound results, use timeouts, redact sensitive fields and return explicit errors. No arbitrary shell, unrestricted SQL, arbitrary URL fetch or direct mutation tools.
+Tools call documented Java gateway APIs, validate and bound results, use timeouts, redact sensitive fields and return explicit errors. No arbitrary shell, unrestricted SQL, arbitrary URL fetch or direct mutation tools.
 
 ## Four logical roles
 - Analytics: summarize metrics.

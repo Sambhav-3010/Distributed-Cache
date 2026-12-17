@@ -1,17 +1,13 @@
 # CacheGrid
 
-CacheGrid is a distributed in-memory cache with a Java and Spring Boot backend, a React dashboard and a separate Python AI operations service. The backend migration from Node.js is in progress.
+CacheGrid is a distributed in-memory cache with a Java and Spring Boot backend, a React dashboard and a separate Python AI operations service. The application backend migration to Java is complete.
 
 ## Project layout
 
 ```text
 backend/
-  java/                   # Spring Boot cache-node, gateway and shared Maven modules (migration target)
-  package.json            # npm workspace root
-  common-library/         # Shared errors, events, IDs and latency helpers
-  cache-node/             # Express cache node (port 8000)
-  gateway-service/        # Routing, rate limiting and cluster monitoring (port 8001)
-ai-service/               # Python/FastAPI read-only AI operations foundation
+  java/                   # Spring Boot cache node, gateway, shared contracts and simulator
+ai-service/               # Python/FastAPI AI operations service
 frontend/                 # React + Vite + TypeScript dashboard
 Doc/                      # Design, API contracts, testing strategy and sprints
 docker-compose.yml
@@ -19,65 +15,57 @@ docker-compose.yml
 
 ## Requirements
 
-- Node.js 22 or newer
-- npm 10 or newer
-- Java 21 and Maven 3.6.3+ for the new Spring Boot modules
-- Docker only if you want to run the container image
+- Java 21 and Maven 3.6.3 or newer, or Docker Compose
+- Node.js 22 and npm 10 for the React development server
+- Python 3.12 for local AI service development
 
-## Java backend migration
+## Java backend
 
-The Maven project under `backend/java/` is being added in stages. Its health
-endpoints are scaffolding; the existing Node.js services remain the active
-runtime until their cache, routing, observability and recommendation behavior
-has been migrated. React and the Python AI service remain separate.
+The Maven reactor under `backend/java/` contains the cache node, gateway, shared
+library, and seeded workload simulator. React and the Python AI service remain
+separate processes. The default Docker Compose stack runs the Java services.
 
 ## Run the cache node
 
 ```bash
-cd backend
-npm install
-npm start
+cd backend/java
+mvn -pl cache-node -am package -DskipTests
+java -jar cache-node/target/cachegrid-cache-node-0.1.0-SNAPSHOT.jar
 ```
 
-For development with automatic restarts:
-
-```bash
-cd backend
-npm run dev
-```
-
-The node listens on `http://localhost:8000` by default. Override it with `PORT`
-and set a node identity with `CACHE_NODE_ID`:
-
-```bash
-PORT=8002 CACHE_NODE_ID=node-2 npm start
-```
-
+The node listens on `http://localhost:8000`. Set `CACHE_NODE_ID` to identify
+additional nodes and `CACHE_PERSISTENCE_PATH` to persist a node's local snapshot.
 The cache supports TTL, count-based capacity and `LRU` or `LFU` eviction.
-An omitted TTL uses `CACHE_DEFAULT_TTL_SECONDS` (default `300`); zero disables
-expiry. LFU writes count as accesses, and ties evict the least recently used
-entry.
 
 ## Run the gateway
 
 ```bash
-cd backend
-npm run start:gateway
+cd backend/java
+mvn -pl gateway-service -am package -DskipTests
+java -jar gateway-service/target/cachegrid-gateway-0.1.0-SNAPSHOT.jar
 ```
 
-The gateway listens on `http://localhost:8001` and routes keys to healthy nodes
-from `CACHE_NODES` (default `node-1=http://localhost:8000`). Deterministic
-rendezvous hashing keeps each key on the same node while the healthy node set is
-unchanged. `REPLICATION_FACTOR` defaults to `1` (single copy). Set it to `2` to
-synchronously write each key to its two deterministic owners; writes then
-require both owners healthy, while reads can fall back to the surviving copy.
-Cache nodes can persist snapshots when `CACHE_PERSISTENCE_PATH` is set. The
-local cluster launcher and Compose enable per-node persistence; a standalone
-node remains in-memory unless configured. Persistence preserves entries and
-their remaining TTL across restarts, but does not automatically copy data to a
-different node. The gateway also performs
-bounded health checks, retries only idempotent reads, applies token-bucket rate
-limiting and returns `503` when required replicas are unavailable.
+The gateway listens on `http://localhost:8001`. Configure `CACHE_NODES` as
+comma-separated `node-id=http://host:port` entries and set `REPLICATION_FACTOR`
+to choose the synchronous replica count. `RATE_LIMIT_CAPACITY` and
+`RATE_LIMIT_REFILL_PER_SECOND` configure the process-local token bucket.
+
+## Run the full stack
+
+```bash
+docker compose up --build
+```
+
+Compose starts three Java cache nodes, the Java gateway, the Python AI service,
+and the React dashboard. The dashboard is at `http://localhost:3000`.
+
+## Run the workload simulator
+
+```bash
+cd backend/java
+mvn -pl workload-simulator -am package
+java -jar workload-simulator/target/cachegrid-workload-simulator-0.1.0-SNAPSHOT.jar --scenario hot-set --requests 50000 --capacity 100 --seed 42
+```
 
 ## Run the AI operations foundation
 
@@ -117,11 +105,11 @@ called otherwise. Both modes report evidence limitations.
 `POST http://localhost:8010/api/v1/ai/investigations` returns a one-shot,
 evidence-linked summary of recorded anomaly alerts; results are not persisted.
 
-## Test
+## Build and verify
 
 ```bash
-cd backend
-npm test
+cd backend/java
+mvn verify
 ```
 
 ## Cache node API
@@ -173,18 +161,14 @@ return `400`.
 
 ## Run a local replicated cluster
 
-You can run a three-node, two-copy cluster without Docker:
+Run a three-node, two-copy cluster with:
 
 ```bash
-cd backend
-npm run start:cluster
+docker compose up --build
 ```
 
-The launcher starts three cache processes, waits for each health check, then
-starts the gateway with `REPLICATION_FACTOR=2`. Each node stores its snapshot in
-`backend/.cachegrid-data/`, so entries survive process restarts. The dashboard
-and API use the same local URLs as the Compose setup. Press `Ctrl+C` to stop all
-four processes.
+Each node stores its snapshot on a separate Docker volume. Press `Ctrl+C` or run
+`docker compose down` to stop the services.
 
 Inspect the replication state with:
 
@@ -245,6 +229,6 @@ The design, API contracts, testing strategy and sprint plan live in
 
 ## Core rule
 
-Node.js owns cache correctness. The AI layer analyzes telemetry and recommends
+The Java services own cache correctness. The AI layer analyzes telemetry and recommends
 changes, but recommendations require validation, approval and audit before they
 are applied.

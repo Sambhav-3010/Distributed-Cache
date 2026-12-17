@@ -1,10 +1,10 @@
 # 09 — Testing Strategy
 
 ## Tooling
-- `node --test` runs unit, service and HTTP integration tests.
-- Supertest drives the Express app without opening a real port.
-- Tests live next to the package (`backend/cache-node/test`).
-- Run everything from `backend` with `npm test`.
+- The Java Maven reactor is built in CI with `mvn verify` on Java 21.
+- Java modules currently have no automated service or API tests; compilation
+  and packaging are not substitutes for behavior checks.
+- Run `mvn verify` from `backend/java/` after adding the suites below.
 
 ## Pyramid
 1. Unit tests for algorithms/validation.
@@ -53,7 +53,7 @@ Use fake tools and fixed fixtures:
 - malformed output rejected/validated
 - action types allowlisted
 - no direct mutation tool
-- approval required and Node.js validates/audits
+- approval required and Java gateway validates/audits
 - prompt-injection text in telemetry treated as data
 - model timeout does not affect cache service
 

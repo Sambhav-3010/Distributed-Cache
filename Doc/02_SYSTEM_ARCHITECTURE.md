@@ -1,7 +1,7 @@
 # 02 — System Architecture
 
 ## Principles
-1. Java and Spring Boot own correctness-critical behavior (migration from Node.js is in progress).
+1. Java and Spring Boot own correctness-critical behavior.
 2. Python hosts AI workflows separately.
 3. Build telemetry before AI.
 4. Use explicit versioned HTTP/JSON contracts first.
@@ -28,7 +28,8 @@ React Dashboard ───────┬─────────────�
                                 ▼
                        Metrics + Events
 ```
-This is a target architecture, not a demand to create every service in Sprint 1.
+This is the current service layout. Rate limiting, routing and monitoring are
+modules inside the gateway process; cache nodes are independent processes.
 
 ## Responsibilities
 - **Gateway:** public API, validation, request ID, routing and error mapping; no cache algorithm logic.
@@ -40,21 +41,22 @@ This is a target architecture, not a demand to create every service in Sprint 1.
 - **Frontend:** actual cluster state, metrics, events, cache explorer and AI console.
 
 ## Runtime model
-Each cache node is a Node.js process running Express. Cache state is held in a
-process-local `Map`, while async HTTP handling keeps the event loop responsive.
-Cache operations are synchronous and deterministic; no shared mutable global
-state is exposed across modules.
+Each cache node is a Java 21 Spring Boot process. Cache state is held in a
+process-local map. Cache operations are synchronized and deterministic; no
+shared mutable global state is exposed across processes.
 
 ## Communication
-Start with HTTP/JSON and polling. Add SSE/WebSocket for live updates only when useful. Add a broker only when event volume, durability or multiple consumers justify it.
+Services communicate over HTTP/JSON. The gateway exposes SSE for events; a
+broker is deferred until event volume, durability or multiple consumers justify it.
 
 ## Failure boundaries
 - AI outage must not affect cache requests.
 - Model timeout must not block cache operations.
 - Missing metrics produce “insufficient evidence.”
-- Node restart loses in-memory data unless replication/recovery is later implemented.
+- Node restart restores its local snapshot when persistence is configured; missed
+  replica writes are not automatically repaired.
 - If no nodes are healthy, return a clear `503`.
-- Approved changes still pass Node.js validation and are audited.
+- Approved changes pass gateway validation and are recorded as bounded events.
 
 ## Security boundaries
 AI tools may call specific read-only telemetry APIs. Never grant arbitrary shell, unrestricted SQL, arbitrary URL-fetch or direct mutation access. Treat event text and telemetry as untrusted data.

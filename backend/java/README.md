@@ -1,28 +1,45 @@
-# Java backend migration
+# Java backend
 
-The Spring Boot replacement is being added in `java/` as a Maven multi-module
-project. `cache-node` and `gateway-service` are separate applications, and
-`common-library` will hold shared API contracts. React and the Python AI
-service remain separate processes.
+This Maven reactor contains the CacheGrid cache node, gateway, shared API
+library, and workload simulator. React remains a separate frontend and the
+Python/FastAPI AI service consumes evidence from the gateway.
 
-The cache-node module now includes the existing cache HTTP routes, TTL and
-LRU/LFU behavior, capacity eviction, request IDs, metrics, bounded event
-history/SSE, and atomic snapshots.
-The gateway module now tracks node health, routes by rendezvous hashing, proxies
-cache operations with synchronous replica writes and read fallback, and exposes
-cluster status, aggregated cache metrics, replication status, and merged cluster
-events. Cache requests use a configurable in-memory token bucket with policy and
-metrics endpoints. The gateway event stream, evidence package, and recommendation
-API are still being migrated.
-The existing Node services remain the active runtime until both applications
-and the Compose setup have been migrated.
+## Build
 
-Build from this directory with `mvn verify`; run each application with
-`mvn -pl cache-node spring-boot:run` or
-`mvn -pl gateway-service spring-boot:run`. Java 21 and Maven 3.6.3 or newer
-are required.
+Use Java 21 and Maven 3.6.3 or newer. From this directory:
 
-Container builds are available from this directory with
-`docker build -f cache-node/Dockerfile -t cachegrid-cache-node .` and
-`docker build -f gateway-service/Dockerfile -t cachegrid-gateway .`. The root
-Compose stack still runs the Node services until Java endpoint parity is complete.
+```bash
+mvn verify
+```
+
+To build one application with its shared library, run
+`mvn -pl cache-node -am package -DskipTests` or
+`mvn -pl gateway-service -am package -DskipTests`, then run the executable jar
+from the module's `target/` directory.
+
+## Services
+
+The cache node provides cache operations, TTL, LRU/LFU eviction, local snapshots,
+metrics, bounded events and SSE. The gateway provides health-aware rendezvous
+routing, synchronous replicated writes, replica read fallback, per-node and
+cluster telemetry, bounded event history and SSE, deterministic alerts, a
+process-local token bucket, rate-limit policy management, a sanitized AI
+evidence package, and reviewed recommendations with stale-policy validation.
+
+The workload simulator compares seeded hot-set, uniform and high-cardinality
+traces under LRU and LFU. Its usage is documented in
+[`workload-simulator/README.md`](workload-simulator/README.md).
+
+## Configuration and deployment
+
+The root Compose stack uses the Java Dockerfiles and starts three cache nodes,
+the gateway, AI service, and frontend. Set `CACHE_NODES`, `REPLICATION_FACTOR`,
+`CACHE_PERSISTENCE_PATH`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_REFILL_PER_SECOND`,
+and `ALERT_*` settings through the environment. Build each image from this
+directory with `docker build -f cache-node/Dockerfile .` or
+`docker build -f gateway-service/Dockerfile .`.
+
+Replication does not automatically repair writes missed by a node while it was
+down. Rate-limit buckets and recommendation history are in memory and local to
+one gateway process. Java service behavior tests and clean-checkout runtime
+verification remain follow-up work.

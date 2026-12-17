@@ -70,7 +70,7 @@ public class GatewayRequestMetrics {
         });
         return Map.of("requestsTotal", requests, "errorsTotal", errors,
                 "rateLimitRejectedTotal", rejected, "rateLimitAllowedTotal", allowed,
-                "latency", Map.of("avgMs", round(average), "p95Ms", round(p95)),
+                "latency", Map.of("samples", sorted.size(), "avgMs", round(average), "p95Ms", round(p95)),
                 "routesByNode", routesByNode, "requestsByOperation", copyOperations());
     }
 

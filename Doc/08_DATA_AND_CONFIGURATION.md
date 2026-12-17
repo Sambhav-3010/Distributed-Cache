@@ -9,7 +9,7 @@
 | Metrics | Node/gateway | Counters/health endpoint | Prometheus |
 | Recent events | Monitoring | Bounded memory | Database/broker |
 | AI investigations | AI service | Memory prototype | PostgreSQL |
-| Recommendation/audit | Clearly assigned Node.js/AI owner | Prototype memory | PostgreSQL |
+| Recommendation/audit | Java gateway validates and records; Python proposes | In-memory bounded state | Durable audit store |
 | Secrets | Deployment environment | Environment variables | Secret manager |
 
 ## Core DTOs
@@ -31,10 +31,10 @@ CACHE_DEFAULT_TTL_SECONDS=300
 CACHE_EVICTION_POLICY=LRU
 ```
 
-Load local values with Node's built-in env-file support, for example
-`node --env-file=.env src/server.js`. Read configuration once in `config.js`
-and pass it into services rather than scattering `process.env` lookups through
-routes. Do not expose debug or metrics endpoints publicly without protection.
+Spring configuration binds environment variables through `application.yml` and
+typed configuration properties. Keep configuration in the application
+properties classes rather than reading environment values throughout services.
+Do not expose debug or metrics endpoints publicly without protection.
 
 ## Environment variables
 `PORT`, `CACHE_NODE_ID`, `CACHE_NODE_URLS`, `CACHE_CAPACITY`, `CACHE_DEFAULT_TTL_SECONDS`, `CACHE_EVICTION_POLICY`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_REQUEST_TIMEOUT_SECONDS`, `FRONTEND_API_BASE_URL`.

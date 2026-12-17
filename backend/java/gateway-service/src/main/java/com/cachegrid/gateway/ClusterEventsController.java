@@ -13,31 +13,42 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.scheduling.TaskScheduler;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 public class ClusterEventsController {
+    private static final Semaphore STREAM_SLOTS = new Semaphore(100);
     private final NodeRegistry registry;
     private final EventStore events;
     private final GatewayProperties properties;
     private final JsonMapper jsonMapper;
+    private final TaskScheduler taskScheduler;
     private final HttpClient httpClient = HttpClient.newBuilder().build();
 
     public ClusterEventsController(NodeRegistry registry, EventStore events,
-            GatewayProperties properties, JsonMapper jsonMapper) {
+            GatewayProperties properties, JsonMapper jsonMapper, TaskScheduler taskScheduler) {
         this.registry = registry;
         this.events = events;
         this.properties = properties;
         this.jsonMapper = jsonMapper;
+        this.taskScheduler = taskScheduler;
     }
 
     @GetMapping("/api/v1/cluster/events")
@@ -65,17 +76,54 @@ public class ClusterEventsController {
 
     @GetMapping(value = "/api/v1/cluster/events/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
+        if (!STREAM_SLOTS.tryAcquire()) {
+            throw new com.cachegrid.common.ApiException(503, "EVENT_STREAM_CAPACITY",
+                    "The gateway has reached its event stream limit");
+        }
         SseEmitter emitter = new SseEmitter(0L);
-        for (JsonNode event : events(50, null, null, null)) {
+        Set<String> seen = new LinkedHashSet<>();
+        AtomicLong lastKeepalive = new AtomicLong(System.currentTimeMillis());
+        for (JsonNode event : events(50, null, null, null).reversed()) {
+            seen.add(event.path("eventId").asString(""));
             send(emitter, event);
         }
-        Runnable unsubscribe = events.subscribe(event -> send(emitter, jsonMapper.valueToTree(event)));
-        emitter.onCompletion(unsubscribe::run);
+        ScheduledFuture<?> poll = taskScheduler.scheduleAtFixedRate(() -> {
+            boolean sentEvent = false;
+            for (JsonNode event : events(100, null, null, null).reversed()) {
+                String id = event.path("eventId").asString("");
+                if (!id.isBlank() && seen.add(id)) {
+                    send(emitter, event);
+                    sentEvent = true;
+                }
+            }
+            while (seen.size() > 2_000) {
+                Iterator<String> oldest = seen.iterator();
+                oldest.next();
+                oldest.remove();
+            }
+            long now = System.currentTimeMillis();
+            if (!sentEvent && now - lastKeepalive.get() >= 15_000) {
+                try {
+                    emitter.send(SseEmitter.event().comment("keepalive"));
+                    lastKeepalive.set(now);
+                } catch (Exception error) {
+                    emitter.completeWithError(error);
+                }
+            } else if (sentEvent) {
+                lastKeepalive.set(now);
+            }
+        }, Duration.ofSeconds(2));
+        AtomicBoolean released = new AtomicBoolean();
+        Runnable cleanup = () -> {
+            if (poll != null) poll.cancel(false);
+            if (released.compareAndSet(false, true)) STREAM_SLOTS.release();
+        };
+        emitter.onCompletion(cleanup);
         emitter.onTimeout(() -> {
-            unsubscribe.run();
+            cleanup.run();
             emitter.complete();
         });
-        emitter.onError(error -> unsubscribe.run());
+        emitter.onError(error -> cleanup.run());
         return emitter;
     }
 

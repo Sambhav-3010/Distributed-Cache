@@ -22,7 +22,7 @@ curl -X DELETE "http://localhost:8001/api/v1/cache/user:123"
 ```
 
 ## Sprint 1 node API
-The current Node.js cache node exposes this simpler surface on port `8000`:
+The Java cache node exposes this surface on port `8000`:
 
 ```bash
 curl -X POST "http://localhost:8000/cache?key=user:123&value=Sambhav"
@@ -54,6 +54,6 @@ investigation ID.
 
 ## Recommendation lifecycle
 AI creates `PENDING_APPROVAL` → operator reviews evidence/risks → approves or
-rejects → Node.js validates the approved action → system verifies resulting
+rejects → Java gateway validates the approved action → system verifies resulting
 config → audit records outcome. The UI must display server-confirmed results,
 not just change local state.

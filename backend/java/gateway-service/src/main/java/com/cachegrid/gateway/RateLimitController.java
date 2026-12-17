@@ -7,9 +7,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import java.util.Map;
-import org.springframework.http.ResponseEntity;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,7 +51,10 @@ public class RateLimitController {
     }
 
     public void requireCapacity(HttpServletRequest request, HttpServletResponse response) {
-        TokenBucketRateLimiter.Decision decision = limiter.consume(request.getRemoteAddr());
+        boolean apiKey = request.getHeader("x-api-key") != null && !request.getHeader("x-api-key").isBlank();
+        String identity = apiKey ? request.getHeader("x-api-key") : request.getRemoteAddr();
+        String clientHash = hashClient(identity == null ? "anonymous" : identity);
+        TokenBucketRateLimiter.Decision decision = limiter.consume(clientHash);
         requestMetrics.recordRateLimit(decision.allowed());
         response.setHeader("x-ratelimit-limit", Integer.toString(decision.limit()));
         response.setHeader("x-ratelimit-remaining", Integer.toString(decision.remaining()));
@@ -55,11 +63,22 @@ public class RateLimitController {
             events.add("RATE_LIMIT_REJECTED", "WARN", "gateway-rate-limits", null,
                     String.valueOf(request.getAttribute(RequestIdFilter.ATTRIBUTE)),
                     "A cache request was rejected by the token bucket",
-                    Map.of("limit", decision.limit(), "retryAfterSeconds", decision.retryAfterSeconds()));
+                    Map.of("limit", decision.limit(), "retryAfterSeconds", decision.retryAfterSeconds(),
+                            "clientType", apiKey ? "api-key" : "ip", "clientHash", clientHash));
             throw new ApiException(429, "RATE_LIMIT_EXCEEDED", "Too many cache requests",
                     Map.of("retryAfterSeconds", decision.retryAfterSeconds(), "limit", decision.limit()));
         }
     }
 
-    public record PolicyUpdate(@Min(1) Integer capacity, @Positive Double refillPerSecond) { }
+    private static String hashClient(String identity) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 8);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 is unavailable", error);
+        }
+    }
+
+    public record PolicyUpdate(@Min(1) @Max(1_000_000) Integer capacity,
+            @DecimalMin("0.001") @DecimalMax("10000") Double refillPerSecond) { }
 }

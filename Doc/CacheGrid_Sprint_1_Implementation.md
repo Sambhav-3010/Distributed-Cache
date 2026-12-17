@@ -1,5 +1,8 @@
 # CacheGrid - Sprint 1 Implementation
 
+> Historical Node.js prototype guide. The active backend is Java/Spring Boot;
+> see the root README and `03_BACKEND_MODULES_AND_CONTRACTS.md` for current setup.
+
 ## Sprint Goal
 
 Build the first working version of **CacheGrid's Cache Node**.

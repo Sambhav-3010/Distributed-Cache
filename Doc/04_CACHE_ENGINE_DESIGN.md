@@ -4,17 +4,16 @@
 A cache entry needs key, value, creation time, last-access time, optional expiry time, LFU frequency metadata and optionally estimated size. Use wall-clock timestamps for display/audit; use an injectable/monotonic clock for elapsed-time behavior.
 
 ## Internal interface
-```js
-export class CacheStore {
-  put(key, value, ttlSeconds) {}
-  get(key) {}
-  delete(key) {}
-  snapshotStats() {}
+```java
+public interface CacheStore {
+    CacheEntry put(String key, String value, Double ttlSeconds);
+    CacheEntry get(String key);
+    boolean delete(String key);
+    Map<String, Object> snapshotStats();
 }
 ```
-Keep HTTP concerns outside this interface. The Sprint 1 implementation uses a
-synchronous `Map`; later engines should preserve the same service boundary so
-routing, eviction and TTL logic stay independent of Express.
+Keep HTTP concerns outside this interface. The Spring Boot implementation uses
+a synchronized in-memory map; routing, eviction and TTL remain separate concerns.
 
 ## TTL
 - Decide whether omitted TTL means configured default or no expiry; document it.
@@ -24,11 +23,9 @@ routing, eviction and TTL logic stay independent of Express.
 - Test expiry boundaries without relying on flaky sleeps.
 
 ## Concurrency
-Node.js runs cache operations on a single event-loop thread, so a plain `Map`
-is sufficient for the current node. Do not rely on blocking CPU-heavy loops in
-request handlers; keep TTL cleanup and eviction work bounded. Async I/O must not
-hide races between read-modify-write steps - perform each cache mutation
-atomically within one synchronous function.
+The Java cache node synchronizes cache mutations around its in-memory map. Keep
+cleanup and eviction work bounded, and perform each read-modify-write operation
+atomically within the cache service.
 
 ## LRU
 Evict the least recently used entry. Target average O(1) operations using a hash map plus linked structure or a well-tested library. Test that successful reads update recency.

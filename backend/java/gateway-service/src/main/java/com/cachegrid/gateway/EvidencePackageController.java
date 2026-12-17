@@ -39,6 +39,10 @@ public class EvidencePackageController {
             @RequestParam(name = "from", required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(defaultValue = "200") int limit) {
+        if (investigationId != null && investigationId.length() > 128) {
+            throw new com.cachegrid.common.ApiException(400, "INVALID_INVESTIGATION_ID",
+                    "investigationId must be at most 128 characters");
+        }
         Instant generatedAt = Instant.now();
         Instant end = parseOr(to, generatedAt);
         Instant start = parseOr(from, end.minus(Duration.ofMinutes(15)));

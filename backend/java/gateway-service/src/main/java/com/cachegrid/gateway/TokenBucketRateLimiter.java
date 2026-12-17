@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TokenBucketRateLimiter {
+    private static final int MAX_CLIENT_BUCKETS = 10_000;
     private final Map<String, Bucket> buckets = new LinkedHashMap<>();
     private int capacity;
     private double refillPerSecond;
@@ -24,6 +25,11 @@ public class TokenBucketRateLimiter {
     public synchronized Decision consume(String client) {
         long now = System.currentTimeMillis();
         Bucket bucket = buckets.computeIfAbsent(client, ignored -> new Bucket(capacity, now));
+        while (buckets.size() > MAX_CLIENT_BUCKETS) {
+            String oldestClient = buckets.keySet().iterator().next();
+            if (!oldestClient.equals(client) || buckets.size() > 1) buckets.remove(oldestClient);
+            else break;
+        }
         double elapsed = Math.max(0, now - bucket.updatedAt) / 1000.0;
         bucket.tokens = Math.min(capacity, bucket.tokens + elapsed * refillPerSecond);
         bucket.updatedAt = now;

@@ -76,7 +76,8 @@ public class GatewayCacheController {
             recordEvent(operationName, success, result.status(), requestId);
             return result;
         } catch (RuntimeException error) {
-            recordEvent(operationName, false, 500, requestId);
+            int status = error instanceof ApiException apiError ? apiError.status() : 500;
+            recordEvent(operationName, false, status, requestId);
             throw error;
         } finally {
             metrics.recordRequest(operationName, success ? "success" : "error",
