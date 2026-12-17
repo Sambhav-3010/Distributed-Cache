@@ -17,6 +17,7 @@
     <module>common-library</module>
     <module>cache-node</module>
     <module>gateway-service</module>
+    <module>workload-simulator</module>
   </modules>
   <properties>
     <java.version>21</java.version>

@@ -1,14 +1,15 @@
 # Cache policy workload simulator
 
-This CLI compares the existing `CacheService` LRU and LFU policies against the
-same seeded request trace. It is intended to answer a practical question before
+This Java CLI compares the LRU and LFU policies against the same seeded request
+trace. It is intended to answer a practical question before
 choosing a policy: how does each one behave for a representative workload and
 capacity?
 
-Run it from `backend/`:
+Build it from `backend/java/` and run the executable jar:
 
 ```bash
-npm run simulate -- --scenario hot-set --requests 50000 --capacity 100 --seed 42
+mvn -pl workload-simulator -am package
+java -jar workload-simulator/target/cachegrid-workload-simulator-0.1.0-SNAPSHOT.jar --scenario hot-set --requests 50000 --capacity 100 --seed 42
 ```
 
 Scenarios:
@@ -26,7 +27,7 @@ trace from the same seed for both policies.
 
 The model represents a single cache-aside workload: a miss immediately fills
 the cache with that key's value. TTL is disabled and requests are sequential.
-The runtime and latency figures describe this local JavaScript simulation;
+The runtime and latency figures describe this local Java simulation;
 they are not estimates of network or production service latency. Results show
 behavior under the selected synthetic trace and do not establish one policy as
 universally better.
