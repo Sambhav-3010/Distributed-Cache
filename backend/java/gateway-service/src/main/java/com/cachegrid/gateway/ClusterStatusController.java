@@ -95,7 +95,7 @@ public class ClusterStatusController {
         int effectiveFactor = Math.min(configuredFactor, nodes.size());
         String state = nodes.size() < configuredFactor ? "INSUFFICIENT_NODES"
                 : healthy < nodes.size() ? "DEGRADED" : "HEALTHY";
-        Map<String, Object> metrics = replicationMetrics.snapshot();
+        Map<String, Long> metrics = replicationMetrics.snapshot();
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("generatedAt", Instant.now());
         response.put("mode", effectiveFactor > 1 ? "SYNCHRONOUS" : "SINGLE_COPY");
