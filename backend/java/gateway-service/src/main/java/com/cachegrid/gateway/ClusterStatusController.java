@@ -95,17 +95,19 @@ public class ClusterStatusController {
         int effectiveFactor = Math.min(configuredFactor, nodes.size());
         String state = nodes.size() < configuredFactor ? "INSUFFICIENT_NODES"
                 : healthy < nodes.size() ? "DEGRADED" : "HEALTHY";
-        return Map.of(
-                "generatedAt", Instant.now(),
-                "mode", effectiveFactor > 1 ? "SYNCHRONOUS" : "SINGLE_COPY",
-                "configuredFactor", configuredFactor,
-                "effectiveFactor", effectiveFactor,
-                "totalNodes", nodes.size(),
-                "healthyNodes", healthy,
-                "state", state,
-                "writesSucceeded", replicationMetrics.snapshot().get("writesSucceeded"),
-                "writesFailed", replicationMetrics.snapshot().get("writesFailed"),
-                "partialWrites", replicationMetrics.snapshot().get("partialWrites"),
-                "readsServedFromReplica", replicationMetrics.snapshot().get("readsServedFromReplica"));
+        Map<String, Object> metrics = replicationMetrics.snapshot();
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("generatedAt", Instant.now());
+        response.put("mode", effectiveFactor > 1 ? "SYNCHRONOUS" : "SINGLE_COPY");
+        response.put("configuredFactor", configuredFactor);
+        response.put("effectiveFactor", effectiveFactor);
+        response.put("totalNodes", nodes.size());
+        response.put("healthyNodes", healthy);
+        response.put("state", state);
+        response.put("writesSucceeded", metrics.get("writesSucceeded"));
+        response.put("writesFailed", metrics.get("writesFailed"));
+        response.put("partialWrites", metrics.get("partialWrites"));
+        response.put("readsServedFromReplica", metrics.get("readsServedFromReplica"));
+        return response;
     }
 }
