@@ -26,7 +26,7 @@ public class HealthController {
     }
 
     @GetMapping("/api/v1/health")
-    public Map<String, String> apiHealth() {
+    public Map<String, Object> apiHealth() {
         return Map.of("status", "UP", "nodeId", nodeId, "entries", cache.size(),
                 "uptimeSeconds", metrics.snapshot(cache.size()).get("uptimeSeconds"));
     }
