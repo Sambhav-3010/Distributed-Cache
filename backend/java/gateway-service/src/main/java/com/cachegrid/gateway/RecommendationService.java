@@ -2,6 +2,11 @@ package com.cachegrid.gateway;
 
 import com.cachegrid.common.ApiException;
 import com.cachegrid.common.EventStore;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -9,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class RecommendationService {
@@ -16,10 +22,17 @@ public class RecommendationService {
     private final LinkedHashMap<String, Recommendation> items = new LinkedHashMap<>();
     private final TokenBucketRateLimiter rateLimiter;
     private final EventStore events;
+    private final JsonMapper jsonMapper;
+    private final Path persistencePath;
 
-    public RecommendationService(TokenBucketRateLimiter rateLimiter, EventStore events) {
+    public RecommendationService(TokenBucketRateLimiter rateLimiter, EventStore events,
+            GatewayProperties properties, JsonMapper jsonMapper) {
         this.rateLimiter = rateLimiter;
         this.events = events;
+        this.jsonMapper = jsonMapper;
+        String configuredPath = properties.getRecommendationPersistencePath();
+        this.persistencePath = configuredPath == null || configuredPath.isBlank() ? null : Path.of(configuredPath);
+        restore();
     }
 
     public synchronized Map<String, Object> create(Map<String, Object> request, String requestId) {
@@ -50,6 +63,7 @@ public class RecommendationService {
                         (benefit.startsWith("Hypothesis:") ? benefit : "Hypothesis: " + benefit),
                 confidence, risks, evidence, Instant.now());
         items.put(recommendationId, item);
+        persist();
         events.add("AI_RECOMMENDATION_CREATED", "INFO", "gateway-recommendations", null,
                 requestId, "A rate-limit policy recommendation is awaiting review",
                 Map.of("recommendationId", recommendationId, "origin", origin,
@@ -69,6 +83,7 @@ public class RecommendationService {
         item.reviewedBy = reviewer(reviewer);
         item.status = "APPROVED";
         item.approvedAt = Instant.now();
+        persist();
         events.add("AI_RECOMMENDATION_APPROVED", "INFO", "gateway-recommendations", null,
                 requestId, "A rate-limit policy recommendation was approved",
                 Map.of("recommendationId", id, "reviewedBy", item.reviewedBy));
@@ -80,6 +95,7 @@ public class RecommendationService {
         item.reviewedBy = reviewer(reviewer);
         item.status = "REJECTED";
         item.rejectedAt = Instant.now();
+        persist();
         events.add("AI_RECOMMENDATION_REJECTED", "INFO", "gateway-recommendations", null,
                 requestId, "A rate-limit policy recommendation was rejected",
                 Map.of("recommendationId", id, "reviewedBy", item.reviewedBy));
@@ -105,6 +121,7 @@ public class RecommendationService {
         item.appliedAt = Instant.now();
         item.appliedValue = Map.of("capacity", applied.get("capacity"),
                 "refillPerSecond", applied.get("refillPerSecond"));
+        persist();
         events.add("CONFIG_CHANGE_APPLIED", "INFO", "gateway-recommendations", null,
                 requestId, "An approved rate-limit policy was applied",
                 Map.of("recommendationId", id, "appliedValue", item.appliedValue,
@@ -130,6 +147,76 @@ public class RecommendationService {
             if (items.size() < MAX_ITEMS) return;
         }
         throw new ApiException(503, "RECOMMENDATION_CAPACITY", "Recommendation history is full of pending items");
+    }
+
+    private void restore() {
+        if (persistencePath == null || !Files.exists(persistencePath)) return;
+        try {
+            Snapshot snapshot = jsonMapper.readValue(persistencePath.toFile(), Snapshot.class);
+            if (snapshot.version() != 1 || snapshot.items() == null) {
+                throw new IOException("unsupported recommendation snapshot format");
+            }
+            for (StoredRecommendation stored : snapshot.items()) {
+                Recommendation item = stored.toRecommendation();
+                if (item.recommendationId == null || item.status == null) {
+                    throw new IOException("recommendation snapshot contains an invalid item");
+                }
+                items.put(item.recommendationId, item);
+            }
+            if (items.size() > MAX_ITEMS) throw new IOException("recommendation snapshot exceeds capacity");
+        } catch (IOException | RuntimeException error) {
+            throw new IllegalStateException("Unable to load recommendation snapshot: " + persistencePath, error);
+        }
+    }
+
+    private void persist() {
+        if (persistencePath == null) return;
+        Path temporary = persistencePath.resolveSibling(
+                persistencePath.getFileName() + "." + UUID.randomUUID() + ".tmp");
+        try {
+            Path parent = persistencePath.getParent();
+            if (parent != null) Files.createDirectories(parent);
+            List<StoredRecommendation> stored = items.values().stream()
+                    .map(StoredRecommendation::from)
+                    .toList();
+            jsonMapper.writeValue(temporary.toFile(), new Snapshot(1, stored));
+            try {
+                Files.move(temporary, persistencePath, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, persistencePath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException error) {
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
+            throw new IllegalStateException("Unable to persist recommendation snapshot: " + persistencePath, error);
+        }
+    }
+
+    private record Snapshot(int version, List<StoredRecommendation> items) { }
+
+    private record StoredRecommendation(
+            String id, String origin, Map<String, Object> currentValue, Map<String, Object> proposedValue,
+            String rationale, String expectedBenefit, Double confidence, List<String> risks, List<String> evidence,
+            Instant createdAt, String status, Instant approvedAt, Instant rejectedAt, Instant appliedAt,
+            String reviewedBy, Map<String, Object> appliedValue) {
+        private static StoredRecommendation from(Recommendation item) {
+            return new StoredRecommendation(item.recommendationId, item.origin, item.currentValue,
+                    item.proposedValue, item.rationale, item.expectedBenefit, item.confidence, item.risks,
+                    item.evidence, item.createdAt, item.status, item.approvedAt, item.rejectedAt,
+                    item.appliedAt, item.reviewedBy, item.appliedValue);
+        }
+
+        private Recommendation toRecommendation() {
+            Recommendation item = new Recommendation(id, origin, currentValue, proposedValue, rationale,
+                    expectedBenefit, confidence, risks, evidence, createdAt);
+            item.status = status;
+            item.approvedAt = approvedAt;
+            item.rejectedAt = rejectedAt;
+            item.appliedAt = appliedAt;
+            item.reviewedBy = reviewedBy;
+            item.appliedValue = appliedValue;
+            return item;
+        }
     }
 
     private static Map<String, Object> policyValue(Object value) {

@@ -224,6 +224,9 @@ reads can use the surviving copy. Inspect replication health at
 `http://localhost:8001/api/v1/cluster/replication`. Stop the stack with
 `docker compose down`.
 
+The gateway stores recommendation approval/apply state in the `gateway-state`
+volume. `docker compose down -v` removes this state along with cache snapshots.
+
 ## Documentation
 
 The design, API contracts, testing strategy and sprint plan live in

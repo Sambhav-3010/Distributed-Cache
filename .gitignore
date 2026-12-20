@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 backend/.cachegrid-data/
+backend/java/data/
 
 # Build output
 dist/

@@ -58,6 +58,7 @@ services:
       PORT: 8001
       CLUSTER_ID: cachegrid-local
       REPLICATION_FACTOR: 2
+      RECOMMENDATION_PERSISTENCE_PATH: /data/recommendations.json
       CACHE_NODES: node-1=http://cache-node-1:8000,node-2=http://cache-node-2:8000,node-3=http://cache-node-3:8000
     depends_on:
       cache-node-1:
@@ -68,6 +69,8 @@ services:
         condition: service_healthy
     ports:
       - "8001:8001"
+    volumes:
+      - gateway-state:/data
     restart: unless-stopped
     healthcheck:
       test:
@@ -126,6 +129,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  gateway-state:
   cache-node-1-data:
   cache-node-2-data:
   cache-node-3-data:

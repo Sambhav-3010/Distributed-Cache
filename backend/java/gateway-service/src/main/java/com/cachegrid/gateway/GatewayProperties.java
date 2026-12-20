@@ -11,6 +11,7 @@ public class GatewayProperties {
     private int healthTimeoutMs = 1_500;
     private int failureThreshold = 3;
     private int routerTimeoutMs = 3_000;
+    private String recommendationPersistencePath = "data/recommendations.json";
 
     public String getClusterId() {
         return clusterId;
@@ -66,5 +67,13 @@ public class GatewayProperties {
 
     public void setRouterTimeoutMs(int routerTimeoutMs) {
         this.routerTimeoutMs = routerTimeoutMs;
+    }
+
+    public String getRecommendationPersistencePath() {
+        return recommendationPersistencePath;
+    }
+
+    public void setRecommendationPersistencePath(String recommendationPersistencePath) {
+        this.recommendationPersistencePath = recommendationPersistencePath;
     }
 }

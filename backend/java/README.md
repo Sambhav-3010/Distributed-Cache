@@ -40,6 +40,9 @@ directory with `docker build -f cache-node/Dockerfile .` or
 `docker build -f gateway-service/Dockerfile .`.
 
 Replication does not automatically repair writes missed by a node while it was
-down. Rate-limit buckets and recommendation history are in memory and local to
-one gateway process. Java service behavior tests and clean-checkout runtime
-verification remain follow-up work.
+down. Rate-limit buckets remain in memory and local to one gateway process.
+Recommendation lifecycle state is stored atomically at
+`RECOMMENDATION_PERSISTENCE_PATH` (default `data/recommendations.json`); Compose
+mounts this under the `gateway-state` volume. This is local durability, not
+shared storage for multiple gateway replicas. Java service behavior tests and
+clean-checkout runtime verification remain follow-up work.

@@ -23,6 +23,7 @@ cachegrid:
   health-timeout-ms: ${NODE_HEALTH_TIMEOUT_MS:1500}
   failure-threshold: ${NODE_FAILURE_THRESHOLD:3}
   router-timeout-ms: ${ROUTER_TIMEOUT_MS:3000}
+  recommendation-persistence-path: ${RECOMMENDATION_PERSISTENCE_PATH:data/recommendations.json}
   rate-limit-capacity: ${RATE_LIMIT_CAPACITY:60}
   rate-limit-refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:1}
   alert-interval-ms: ${ALERT_INTERVAL_MS:10000}

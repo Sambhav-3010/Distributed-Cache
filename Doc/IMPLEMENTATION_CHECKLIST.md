@@ -83,8 +83,10 @@ current backlog; older sprint entries are historical planning notes.
   enabling automatic repair.
 - [ ] Share rate-limit bucket state between gateway replicas, or explicitly
   keep the supported deployment at one gateway until a backing store is chosen.
-- [ ] Persist recommendation lifecycle and investigation records, with bounded
-  retention and restart behavior documented.
+- [x] Persist gateway recommendation lifecycle in an atomic local snapshot;
+  Compose mounts a gateway state volume and retains the existing 500-item cap.
+- [ ] Persist AI investigation records with bounded retention and restart
+  behavior documented.
 
 ### P2 — Public deployment safeguards
 - [ ] Add authenticated operator identity and authorization for policy changes,
@@ -97,8 +99,9 @@ current backlog; older sprint entries are historical planning notes.
 ### Current limitations
 - Replica writes are synchronous, but a write that reaches only some owners
   can leave divergent copies; the gateway reports this and does not repair it.
-- Rate-limit buckets, recommendation state, investigation results, and event
-  histories are in-process memory. Node cache snapshots are local to each node.
+- Rate-limit buckets, investigation results, and event histories are in-process
+  memory. Recommendation state persists to a local gateway snapshot but is not
+  shared across gateway replicas. Node cache snapshots are local to each node.
 - The repository has no Java source test suites yet. CI configuration exists,
   but a successful workflow run and clean-checkout runtime have not been
   verified in this audit.
