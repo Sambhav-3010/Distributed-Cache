@@ -1,6 +1,6 @@
 # CacheGrid Implementation Checklist
 
-Progress audit: 2026-12-17. `[x]` means implementation is present in the
+Progress audit: 2026-12-21. `[x]` means implementation is present in the
 repository; `[~]` means partial; `[ ]` means not implemented. Checked items
 describe code presence; they do not imply successful build or behavior
 verification.
@@ -55,12 +55,52 @@ verification.
 - [x] Cache-node and gateway Dockerfiles; Compose runs a three-node replicated cluster
 - [x] Per-node persistent Docker volumes and readiness health checks
 - [x] Compose includes gateway, three cache nodes, AI evidence service and frontend
-- [x] CI workflow builds Java, builds/lints frontend and checks AI syntax (workflow not yet run)
+- [x] Frontend lint and production build pass locally on 2026-12-21
+- [x] CI workflow is configured for Java, frontend and AI checks (workflow run not verified)
 - [ ] End-to-end demo and measured workload/failure scenarios
 - [ ] Run the test suites and verify a clean-checkout setup
 - [ ] Authentication, TLS, secret management and durable audit storage for public deployment
 
-## Remaining follow-up beyond backend language migration
-1. Add Java service and API contract tests, then run CI and clean-checkout Compose verification.
-2. Add replica repair/resync, shared rate-limit state, and durable recommendation/audit storage.
-3. Add identity authorization, TLS and secret management before public deployment.
+## Remaining work, in priority order
+
+The Java migration and current feature code are present, but a successful build
+or runtime is not claimed until it has been run. Treat this section as the
+current backlog; older sprint entries are historical planning notes.
+
+### P0 — Build and behavioral verification
+- [ ] Run the full Java Maven reactor on Java 21, including the cache-node and
+  gateway modules, and fix every compilation or packaging failure.
+- [ ] Add Java unit and API integration coverage for cache TTL/eviction,
+  routing, replica partial failures, rate-limit boundaries, and error contracts.
+- [ ] Run the frontend lint/build and Python service checks in CI; confirm the
+  GitHub Actions workflow passes on a clean checkout.
+- [ ] Follow `start.md` from a clean checkout and verify node, gateway, AI
+  service, and dashboard health endpoints plus one cache put/get/delete flow.
+
+### P1 — Runtime recovery and state
+- [ ] Repair or resynchronize replica copies after a node returns. Define how
+  concurrent writes, stale copies, and partial writes are resolved before
+  enabling automatic repair.
+- [ ] Share rate-limit bucket state between gateway replicas, or explicitly
+  keep the supported deployment at one gateway until a backing store is chosen.
+- [ ] Persist recommendation lifecycle and investigation records, with bounded
+  retention and restart behavior documented.
+
+### P2 — Public deployment safeguards
+- [ ] Add authenticated operator identity and authorization for policy changes,
+  recommendation approval, and apply operations.
+- [ ] Add TLS and managed secrets for deployed services, and durable audit
+  storage for operator actions.
+- [ ] Add repeatable end-to-end failure and workload scenarios with measured
+  results before making performance or recovery guarantees.
+
+### Current limitations
+- Replica writes are synchronous, but a write that reaches only some owners
+  can leave divergent copies; the gateway reports this and does not repair it.
+- Rate-limit buckets, recommendation state, investigation results, and event
+  histories are in-process memory. Node cache snapshots are local to each node.
+- The repository has no Java source test suites yet. CI configuration exists,
+  but a successful workflow run and clean-checkout runtime have not been
+  verified in this audit.
+- Authentication, authorization, TLS, and durable operator audit are not
+  implemented; do not expose the current services as a public deployment.

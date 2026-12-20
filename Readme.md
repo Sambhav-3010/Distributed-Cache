@@ -2,6 +2,8 @@
 
 CacheGrid is a distributed in-memory cache with a Java and Spring Boot backend, a React dashboard and a separate Python AI operations service. The application backend migration to Java is complete.
 
+To launch the application, follow [`start.md`](start.md).
+
 ## Project layout
 
 ```text

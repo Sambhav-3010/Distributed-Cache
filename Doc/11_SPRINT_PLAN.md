@@ -103,8 +103,15 @@ as history. The Java migration status is tracked in `IMPLEMENTATION_CHECKLIST.md
 
 **Prioritization:** correctness, metrics, routing and a real dashboard come before complex replication or multiple AI agents.
 
-## Current next slice
-Continue Sprint 11 with guarded recommendations, Node.js validation and audit.
-Then persist investigations, add replica repair and shared rate-limit state.
-Compose now includes the AI service and dashboard; CI and runtime checks still
-need to be run.
+## Current status after the Java migration
+
+The sprint entries above preserve the original delivery sequence and their
+Node.js references are historical. The Java implementation is now the active
+backend; use `IMPLEMENTATION_CHECKLIST.md` as the current source of truth for
+what is present and what remains.
+
+The next work is ordered by the current checklist: first obtain a clean Java
+build and add/run service and API behavior coverage; then verify the documented
+individual-service startup and the full Compose path. After those correctness
+checks, design replica repair and shared rate-limit state, then add durable
+recommendation/investigation history and deployment security controls.
