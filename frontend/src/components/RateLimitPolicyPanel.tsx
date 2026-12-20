@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { updateRateLimitPolicy, type RateLimitPolicy } from '../lib/cachegridApi'
 
 const field = 'h-10 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm font-normal tracking-normal text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-950 disabled:opacity-60'
@@ -7,13 +7,10 @@ const primary = 'min-h-9 rounded-md bg-emerald-800 px-4 text-xs font-semibold te
 export function RateLimitPolicyPanel({ policy, onUpdated }: { policy: RateLimitPolicy | null; onUpdated: () => Promise<void> }) {
   const [capacity, setCapacity] = useState(policy ? String(policy.capacity) : '')
   const [refill, setRefill] = useState(policy ? String(policy.refillPerSecond) : '')
-  const [editing, setEditing] = useState(false)
+  const [, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  useEffect(() => {
-    if (!editing) { setCapacity(policy ? String(policy.capacity) : ''); setRefill(policy ? String(policy.refillPerSecond) : '') }
-  }, [editing, policy?.capacity, policy?.refillPerSecond])
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const parsedCapacity = Number(capacity)

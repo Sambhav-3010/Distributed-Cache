@@ -23,7 +23,7 @@ export type ClusterMetrics = {
     latency: { avgMs: number; p95Ms: number }
     routesByNode: Record<string, { nodeId: string; total: number; success: number; failure: number; latency: { avgMs: number; p95Ms: number } }>
   }
-  rateLimits: { policy: { capacity: number; refillPerSecond: number }; allowed: number; rejected: number }
+  rateLimits: { policy: RateLimitPolicy; allowed: number; rejected: number }
   nodes: NodeInfo[]
 }
 export type CacheEvent = { eventId: string; eventType: string; occurredAt: string; severity: string; nodeId?: string | null; message: string; attributes?: Record<string, unknown> }

@@ -222,15 +222,14 @@ function App() {
   }, [])
 
   useEffect(() => {
-    void refresh()
+    const initialRefresh = window.setTimeout(() => { void refresh() }, 0)
     const timer = window.setInterval(() => { void refresh() }, REFRESH_MS)
-    return () => window.clearInterval(timer)
+    return () => { window.clearTimeout(initialRefresh); window.clearInterval(timer) }
   }, [refresh])
 
   useEffect(() => {
     if (!restoreKey) return
     let cancelled = false
-    setCacheBusy(true)
     getCacheEntry(restoreKey)
       .then((restoredEntry) => {
         if (cancelled) return
@@ -248,10 +247,10 @@ function App() {
   }, [restoreKey])
 
   const events = useMemo(() => (data?.events ?? []).filter((event) => eventFilter === 'ALL' || event.severity === eventFilter), [data?.events, eventFilter])
-  const nodes = useMemo(() => {
+  const nodes = (() => {
     const metricNodes = new Map((data?.metrics.nodes ?? []).map((node) => [node.nodeId, node]))
     return (data?.status.nodes ?? []).map((node) => ({ ...node, ...metricNodes.get(node.nodeId), cache: node.cache ?? metricNodes.get(node.nodeId)?.cache }))
-  }, [data?.metrics.nodes, data?.status.nodes])
+  })()
 
   async function runCacheAction(action: 'GET' | 'PUT' | 'DELETE') {
     const cleanKey = key.trim()
@@ -339,6 +338,7 @@ function App() {
           <MetricHistoryPanel points={history} />
 
           <RateLimitPolicyPanel
+            key={`${data?.metrics.rateLimits.policy.id ?? 'default'}:${data?.metrics.rateLimits.policy.capacity ?? ''}:${data?.metrics.rateLimits.policy.refillPerSecond ?? ''}`}
             policy={data?.metrics.rateLimits.policy ?? null}
             onUpdated={() => refresh(true)}
           />
