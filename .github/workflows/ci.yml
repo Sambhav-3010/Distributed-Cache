@@ -52,3 +52,5 @@ jobs:
       - name: Run AI service unit tests
         run: python -m unittest discover -s tests -v
         working-directory: ai-service
+        env:
+          PYTHONPATH: src
