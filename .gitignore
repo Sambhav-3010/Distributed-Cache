@@ -2,6 +2,7 @@
 node_modules/
 backend/.cachegrid-data/
 backend/java/data/
+ai-service/data/
 
 # Build output
 dist/

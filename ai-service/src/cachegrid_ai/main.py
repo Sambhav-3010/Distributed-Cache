@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Query
 from .ask_workflow import summarize_evidence
 from .gateway_client import GatewayClientError, GatewayEvidenceClient
 from .investigation_workflow import investigate_evidence
+from .investigation_store import InvestigationStore
 from .model_client import ModelClientError, OpenAICompatibleModelClient
 from .schemas import (
     AskRequest,
@@ -20,6 +21,7 @@ from .schemas import (
 def create_app(
     gateway_url: str | None = None,
     model_client: OpenAICompatibleModelClient | None = None,
+    investigation_store_path: str | None = None,
 ) -> FastAPI:
     app = FastAPI(title="CacheGrid AI Operations API", version="0.1.0")
     client = GatewayEvidenceClient(
@@ -27,6 +29,11 @@ def create_app(
         timeout_seconds=float(os.getenv("CACHEGRID_GATEWAY_TIMEOUT_SECONDS", "3")),
     )
     active_model_client = model_client or OpenAICompatibleModelClient.from_environment()
+    store = InvestigationStore(
+        investigation_store_path or os.getenv(
+            "CACHEGRID_INVESTIGATION_STORE_PATH", "data/investigations.json"
+        )
+    )
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -84,7 +91,15 @@ def create_app(
             )
         except GatewayClientError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
-        return investigate_evidence(evidence_package)
+        result = investigate_evidence(evidence_package)
+        store.save(result)
+        return result
+
+    @app.get("/api/v1/ai/investigations", response_model=list[InvestigationResponse])
+    async def investigation_history(
+        limit: int = Query(default=100, ge=1, le=500),
+    ) -> list[InvestigationResponse]:
+        return store.list(limit)
 
     @app.post("/api/v1/ai/recommendations")
     async def recommend(request: RecommendationRequest) -> dict:

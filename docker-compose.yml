@@ -92,6 +92,7 @@ services:
     environment:
       CACHEGRID_GATEWAY_URL: http://gateway:8001
       CACHEGRID_GATEWAY_TIMEOUT_SECONDS: 3
+      CACHEGRID_INVESTIGATION_STORE_PATH: /data/investigations.json
       CACHEGRID_AI_MODEL_URL: ${CACHEGRID_AI_MODEL_URL:-}
       CACHEGRID_AI_MODEL: ${CACHEGRID_AI_MODEL:-}
       CACHEGRID_AI_API_KEY: ${CACHEGRID_AI_API_KEY:-}
@@ -101,6 +102,8 @@ services:
         condition: service_healthy
     ports:
       - "8010:8010"
+    volumes:
+      - ai-state:/data
     restart: unless-stopped
     healthcheck:
       test:
@@ -130,6 +133,7 @@ services:
 
 volumes:
   gateway-state:
+  ai-state:
   cache-node-1-data:
   cache-node-2-data:
   cache-node-3-data:

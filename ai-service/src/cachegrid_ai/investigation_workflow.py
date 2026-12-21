@@ -39,7 +39,7 @@ def investigate_evidence(evidence: EvidencePackage) -> InvestigationResponse:
         "This investigation summarizes recorded alerts and does not establish their root cause."
     )
     limitations.append(
-        "Investigation results are returned once and are not persisted by this service."
+        "Investigation history is stored on this AI service's local data volume; it is not shared across replicas."
     )
     return InvestigationResponse(
         status="EVIDENCE_COLLECTED",
