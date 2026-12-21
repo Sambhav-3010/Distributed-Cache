@@ -2,9 +2,12 @@
 
 ## Tooling
 - The Java Maven reactor is built in CI with `mvn verify` on Java 21.
-- Java modules currently have no automated service or API tests; compilation
-  and packaging are not substitutes for behavior checks.
-- Run `mvn verify` from `backend/java/` after adding the suites below.
+- Java unit tests cover cache eviction/snapshot restore, routing, rate limits,
+  and recommendation restart persistence. HTTP contract and replication
+  failure coverage remains.
+- The AI service uses standard-library `unittest` for its local persistence
+  behavior; CI runs `python -m unittest discover -s tests -v` in `ai-service/`.
+- Run `mvn verify` from `backend/java/` for the full Java verification suite.
 
 ## Pyramid
 1. Unit tests for algorithms/validation.
