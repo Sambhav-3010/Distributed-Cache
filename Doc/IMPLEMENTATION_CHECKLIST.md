@@ -70,8 +70,10 @@ current backlog; older sprint entries are historical planning notes.
 ### P0 — Build and behavioral verification
 - [ ] Run the full Java Maven reactor on Java 21, including the cache-node and
   gateway modules, and fix every compilation or packaging failure.
-- [ ] Add Java unit and API integration coverage for cache TTL/eviction,
+- [~] Add Java unit and API integration coverage for cache TTL/eviction,
   routing, replica partial failures, rate-limit boundaries, and error contracts.
+  Cache eviction/snapshot and gateway routing/rate-limit unit cases now exist;
+  replication and HTTP contract coverage remains.
 - [ ] Run the frontend lint/build and Python service checks in CI; confirm the
   GitHub Actions workflow passes on a clean checkout.
 - [ ] Follow `start.md` from a clean checkout and verify node, gateway, AI
@@ -85,8 +87,8 @@ current backlog; older sprint entries are historical planning notes.
   keep the supported deployment at one gateway until a backing store is chosen.
 - [x] Persist gateway recommendation lifecycle in an atomic local snapshot;
   Compose mounts a gateway state volume and retains the existing 500-item cap.
-- [ ] Persist AI investigation records with bounded retention and restart
-  behavior documented.
+- [x] Persist AI investigation records in a bounded atomic local snapshot;
+  Compose mounts a dedicated AI state volume.
 
 ### P2 — Public deployment safeguards
 - [ ] Add authenticated operator identity and authorization for policy changes,
@@ -99,11 +101,13 @@ current backlog; older sprint entries are historical planning notes.
 ### Current limitations
 - Replica writes are synchronous, but a write that reaches only some owners
   can leave divergent copies; the gateway reports this and does not repair it.
-- Rate-limit buckets, investigation results, and event histories are in-process
-  memory. Recommendation state persists to a local gateway snapshot but is not
-  shared across gateway replicas. Node cache snapshots are local to each node.
-- The repository has no Java source test suites yet. CI configuration exists,
-  but a successful workflow run and clean-checkout runtime have not been
-  verified in this audit.
+- Rate-limit buckets and event histories are in-process memory. Recommendation
+  and investigation history persist to separate local snapshots but are not
+  shared across replicas. Node cache snapshots are local to each node.
+- Java unit tests now cover cache eviction/snapshot restore, router selection,
+  token-bucket limits, and recommendation restart persistence. They have not
+  been executed in this environment; Java API and replication failure coverage
+  remains. CI configuration exists, but a successful workflow run and
+  clean-checkout runtime have not been verified in this audit.
 - Authentication, authorization, TLS, and durable operator audit are not
   implemented; do not expose the current services as a public deployment.

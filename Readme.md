@@ -104,8 +104,9 @@ Check `http://localhost:8010/health` and
 metrics/events and lists limitations. When model settings are configured, ask
 responses use `MODEL_BACKED` with evidence citation validation; no model is
 called otherwise. Both modes report evidence limitations.
-`POST http://localhost:8010/api/v1/ai/investigations` returns a one-shot,
-evidence-linked summary of recorded anomaly alerts; results are not persisted.
+`POST http://localhost:8010/api/v1/ai/investigations` returns and persists an
+evidence-linked summary of recorded anomaly alerts. Fetch recent results with
+`GET http://localhost:8010/api/v1/ai/investigations?limit=100`.
 
 ## Build and verify
 

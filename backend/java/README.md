@@ -44,5 +44,7 @@ down. Rate-limit buckets remain in memory and local to one gateway process.
 Recommendation lifecycle state is stored atomically at
 `RECOMMENDATION_PERSISTENCE_PATH` (default `data/recommendations.json`); Compose
 mounts this under the `gateway-state` volume. This is local durability, not
-shared storage for multiple gateway replicas. Java service behavior tests and
-clean-checkout runtime verification remain follow-up work.
+shared storage for multiple gateway replicas. Unit tests cover cache
+eviction/snapshot restore, gateway routing/rate limits, and recommendation
+restart state; HTTP contract, replication failure, and clean-checkout runtime
+verification remain follow-up work.
