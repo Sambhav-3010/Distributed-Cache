@@ -31,8 +31,9 @@ verification.
 
 ## Rate limiting and observability
 - [x] Gateway token bucket, configurable default policy, `429` and retry guidance
-- [x] In-process policy state, allowed/rejected counters and dashboard display
-- [ ] Shared limit state across gateway replicas (current buckets are process-local)
+- [x] Process-local policy state, allowed/rejected counters and dashboard display
+- [x] Redis-backed shared rate-limit policy, buckets and counters in Compose;
+  individually started gateways default to process-local buckets
 - [x] Node and cluster metrics, bounded event history and deterministic alerts
 - [x] Sanitized evidence package endpoint for future AI investigations
 
@@ -84,8 +85,8 @@ current backlog; older sprint entries are historical planning notes.
 - [~] Persist and retry partial writes/deletes and repair a missing replica
   after fallback reads. Full-cluster reconciliation, node membership changes,
   and multi-gateway coordination remain.
-- [ ] Share rate-limit bucket state between gateway replicas, or explicitly
-  keep the supported deployment at one gateway until a backing store is chosen.
+- [x] Share rate-limit bucket state through Redis for gateways configured with
+  `RATE_LIMIT_STORE=redis`; Compose runs Redis with a persistent volume.
 - [x] Persist gateway recommendation lifecycle in an atomic local snapshot;
   Compose mounts a gateway state volume and retains the existing 500-item cap.
 - [x] Persist AI investigation records in a bounded atomic local snapshot;
@@ -104,9 +105,10 @@ current backlog; older sprint entries are historical planning notes.
   the gateway persists a repair task and retries when the failed node is
   healthy. The repair queue is local to one gateway, and there is no complete
   inventory scan or rebalance when cluster membership changes.
-- Rate-limit buckets and event histories are in-process memory. Recommendation
+- Event histories are in-process memory. Recommendation
   and investigation history persist to separate local snapshots but are not
-  shared across replicas. Node cache snapshots are local to each node.
+  shared across replicas. Rate-limit state is shared through Redis in Compose.
+  Node cache snapshots are local to each node.
 - Java unit tests now cover cache eviction/snapshot restore, router selection,
   token-bucket limits, and recommendation restart persistence. They have not
   been executed in this environment; Java API and replication failure coverage

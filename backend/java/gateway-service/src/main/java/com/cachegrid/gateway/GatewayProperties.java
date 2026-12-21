@@ -14,6 +14,8 @@ public class GatewayProperties {
     private String recommendationPersistencePath = "data/recommendations.json";
     private String replicaRepairPersistencePath = "data/repairs.json";
     private int replicaRepairIntervalMs = 5_000;
+    private String rateLimitStore = "local";
+    private String rateLimitRedisPrefix = "cachegrid";
 
     public String getClusterId() {
         return clusterId;
@@ -93,5 +95,21 @@ public class GatewayProperties {
 
     public void setReplicaRepairIntervalMs(int replicaRepairIntervalMs) {
         this.replicaRepairIntervalMs = replicaRepairIntervalMs;
+    }
+
+    public String getRateLimitStore() {
+        return rateLimitStore;
+    }
+
+    public void setRateLimitStore(String rateLimitStore) {
+        this.rateLimitStore = rateLimitStore;
+    }
+
+    public String getRateLimitRedisPrefix() {
+        return rateLimitRedisPrefix;
+    }
+
+    public void setRateLimitRedisPrefix(String rateLimitRedisPrefix) {
+        this.rateLimitRedisPrefix = rateLimitRedisPrefix;
     }
 }

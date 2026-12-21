@@ -42,7 +42,7 @@ export type ReplicationStatus = {
   readsServedFromReplica: number
 }
 export type DashboardData = { status: ClusterStatus; metrics: ClusterMetrics; replication: ReplicationStatus; events: CacheEvent[] }
-export type RateLimitPolicy = { id: string; capacity: number; refillPerSecond: number }
+export type RateLimitPolicy = { id: string; capacity: number; refillPerSecond: number; storage: 'redis' | 'process-local' }
 export type EvidenceFinding = { statement: string; evidenceIds: string[] }
 export type AIAskResponse = {
   analysisMode: string

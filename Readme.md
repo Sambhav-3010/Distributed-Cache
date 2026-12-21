@@ -50,7 +50,9 @@ java -jar gateway-service/target/cachegrid-gateway-0.1.0-SNAPSHOT.jar
 The gateway listens on `http://localhost:8001`. Configure `CACHE_NODES` as
 comma-separated `node-id=http://host:port` entries and set `REPLICATION_FACTOR`
 to choose the synchronous replica count. `RATE_LIMIT_CAPACITY` and
-`RATE_LIMIT_REFILL_PER_SECOND` configure the process-local token bucket.
+`RATE_LIMIT_REFILL_PER_SECOND` configure the token bucket. Compose uses Redis
+for shared policy, bucket, and counter state; individual gateway startup
+defaults to process-local state.
 
 ## Run the full stack
 
@@ -227,8 +229,10 @@ Inspect replication health at
 `http://localhost:8001/api/v1/cluster/replication`. Stop the stack with
 `docker compose down`.
 
-The gateway stores recommendation approval/apply state in the `gateway-state`
-volume. `docker compose down -v` removes this state along with cache snapshots.
+The gateway stores recommendation approval/apply state and pending replica
+repairs in the `gateway-state` volume. Redis rate-limit state and AI
+investigation history use their own volumes. `docker compose down -v` removes
+these state volumes along with cache snapshots.
 
 ## Documentation
 

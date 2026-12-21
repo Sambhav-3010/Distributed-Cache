@@ -9,6 +9,11 @@ spring:
         size: 8
   lifecycle:
     timeout-per-shutdown-phase: 10s
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: ${REDIS_TIMEOUT:2s}
 management:
   endpoints:
     web:
@@ -26,6 +31,8 @@ cachegrid:
   recommendation-persistence-path: ${RECOMMENDATION_PERSISTENCE_PATH:data/recommendations.json}
   replica-repair-persistence-path: ${REPLICA_REPAIR_PERSISTENCE_PATH:data/repairs.json}
   replica-repair-interval-ms: ${REPLICA_REPAIR_INTERVAL_MS:5000}
+  rate-limit-store: ${RATE_LIMIT_STORE:local}
+  rate-limit-redis-prefix: ${RATE_LIMIT_REDIS_PREFIX:cachegrid}
   rate-limit-capacity: ${RATE_LIMIT_CAPACITY:60}
   rate-limit-refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:1}
   alert-interval-ms: ${ALERT_INTERVAL_MS:10000}

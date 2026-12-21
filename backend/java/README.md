@@ -43,7 +43,11 @@ The gateway persists partial replica operations in `REPLICA_REPAIR_PERSISTENCE_P
 and retries them when the target node is healthy. Reads that find a replica copy
 also queue repair for missing owners. This queue is local to one gateway and
 does not perform full-cluster inventory or rebalance after membership changes.
-Rate-limit buckets remain in memory and local to one gateway process.
+Rate-limit buckets use Redis when `RATE_LIMIT_STORE=redis`; the Compose stack
+uses this mode and persists Redis state in `redis-state`. Individual gateway
+startup defaults to the existing in-memory bucket store.
+The Redis sharing integration test is opt-in with
+`-Dcachegrid.redis.integration-tests=true`; CI starts Redis and enables it.
 Recommendation lifecycle state is stored atomically at
 `RECOMMENDATION_PERSISTENCE_PATH` (default `data/recommendations.json`); Compose
 mounts this under the `gateway-state` volume. This is local durability, not

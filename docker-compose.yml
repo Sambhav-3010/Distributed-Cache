@@ -17,6 +17,18 @@ x-cache-node: &cache-node
     start_period: 5s
 
 services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-state:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   cache-node-1:
     <<: *cache-node
     environment:
@@ -60,12 +72,16 @@ services:
       REPLICATION_FACTOR: 2
       RECOMMENDATION_PERSISTENCE_PATH: /data/recommendations.json
       CACHE_NODES: node-1=http://cache-node-1:8000,node-2=http://cache-node-2:8000,node-3=http://cache-node-3:8000
+      RATE_LIMIT_STORE: redis
+      REDIS_HOST: redis
     depends_on:
       cache-node-1:
         condition: service_healthy
       cache-node-2:
         condition: service_healthy
       cache-node-3:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "8001:8001"
@@ -132,6 +148,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  redis-state:
   gateway-state:
   ai-state:
   cache-node-1-data:
