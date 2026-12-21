@@ -12,6 +12,8 @@ public class GatewayProperties {
     private int failureThreshold = 3;
     private int routerTimeoutMs = 3_000;
     private String recommendationPersistencePath = "data/recommendations.json";
+    private String replicaRepairPersistencePath = "data/repairs.json";
+    private int replicaRepairIntervalMs = 5_000;
 
     public String getClusterId() {
         return clusterId;
@@ -75,5 +77,21 @@ public class GatewayProperties {
 
     public void setRecommendationPersistencePath(String recommendationPersistencePath) {
         this.recommendationPersistencePath = recommendationPersistencePath;
+    }
+
+    public String getReplicaRepairPersistencePath() {
+        return replicaRepairPersistencePath;
+    }
+
+    public void setReplicaRepairPersistencePath(String replicaRepairPersistencePath) {
+        this.replicaRepairPersistencePath = replicaRepairPersistencePath;
+    }
+
+    public int getReplicaRepairIntervalMs() {
+        return replicaRepairIntervalMs;
+    }
+
+    public void setReplicaRepairIntervalMs(int replicaRepairIntervalMs) {
+        this.replicaRepairIntervalMs = replicaRepairIntervalMs;
     }
 }

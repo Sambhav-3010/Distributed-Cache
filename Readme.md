@@ -220,8 +220,10 @@ other owner if one copy is unavailable. A failed write can still leave a partial
 copy if a node fails during the operation; the gateway returns `503` and records
 the failure. Each node stores data in its own Docker volume, so its local copy
 survives a container restart. Volumes are removed by `docker compose down -v`.
-A node still does not automatically fetch writes missed while it was down;
-reads can use the surviving copy. Inspect replication health at
+A partial write is recorded in the gateway's repair queue and retried after its
+target node becomes healthy; reads from a surviving copy also queue repair.
+Full-cluster resynchronization and membership rebalance are not implemented.
+Inspect replication health at
 `http://localhost:8001/api/v1/cluster/replication`. Stop the stack with
 `docker compose down`.
 

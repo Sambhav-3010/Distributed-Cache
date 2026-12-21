@@ -9,11 +9,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -26,18 +29,20 @@ public class GatewayCacheService {
     private final GatewayProperties properties;
     private final GatewayReplicationMetrics replicationMetrics;
     private final GatewayRequestMetrics requestMetrics;
+    private final ReplicaRepairQueue repairQueue;
     private final JsonMapper jsonMapper;
     private final HttpClient httpClient;
     private final Object[] keyLocks = new Object[LOCK_COUNT];
 
     public GatewayCacheService(NodeRegistry registry, ConsistentHashRouter router,
             GatewayProperties properties, JsonMapper jsonMapper, GatewayReplicationMetrics replicationMetrics,
-            GatewayRequestMetrics requestMetrics) {
+            GatewayRequestMetrics requestMetrics, ReplicaRepairQueue repairQueue) {
         this.registry = registry;
         this.router = router;
         this.properties = properties;
         this.replicationMetrics = replicationMetrics;
         this.requestMetrics = requestMetrics;
+        this.repairQueue = repairQueue;
         this.jsonMapper = jsonMapper;
         this.httpClient = HttpClient.newBuilder().build();
         for (int index = 0; index < keyLocks.length; index++) keyLocks[index] = new Object();
@@ -76,7 +81,11 @@ public class GatewayCacheService {
                 failed.add(owner.nodeId());
             }
         }
-        if (!failed.isEmpty()) throw replicationFailure(owners, succeeded, failed);
+        if (!failed.isEmpty()) {
+            repairQueue.enqueue(key, "PUT", value, ttlSeconds, Set.copyOf(failed));
+            throw replicationFailure(owners, succeeded, failed);
+        }
+        repairQueue.clear(key);
         if (properties.getReplicationFactor() > 1) replicationMetrics.recordWriteSuccess();
         return withMetadata(primaryResponse, owners, requestId, true, false);
     }
@@ -95,9 +104,11 @@ public class GatewayCacheService {
         boolean sawFailure = false;
         NodeResponse lastMiss = null;
         NodeRegistry.NodeState lastNode = null;
+        Set<String> repairNodes = new java.util.LinkedHashSet<>();
         for (NodeRegistry.NodeState node : candidates) {
             if (!node.isHealthy()) {
                 sawFailure = true;
+                repairNodes.add(node.nodeId());
                 continue;
             }
             try {
@@ -107,10 +118,16 @@ public class GatewayCacheService {
                     boolean servedByReplica = !candidates.isEmpty()
                             && !node.nodeId().equals(candidates.getFirst().nodeId());
                     if (servedByReplica) replicationMetrics.recordReplicaRead();
+                    if (!repairNodes.isEmpty()) {
+                        Double remainingTtl = remainingTtl(response.body());
+                        repairQueue.enqueue(key, "PUT", response.body().path("value").asString(),
+                                remainingTtl, Set.copyOf(repairNodes));
+                    }
                     return withMetadata(response, candidates, requestId, false,
                             servedByReplica);
                 }
                 if (response.status() == 404) {
+                    repairNodes.add(node.nodeId());
                     if (properties.getReplicationFactor() <= 1) {
                         return new OperationResult(404, response.body());
                     }
@@ -120,6 +137,7 @@ public class GatewayCacheService {
                 if (response.status() >= 500) {
                     registry.markFailure(node.nodeId(), "cache node returned " + response.status());
                     sawFailure = true;
+                    repairNodes.add(node.nodeId());
                     continue;
                 }
                 return new OperationResult(response.status(), response.body());
@@ -127,6 +145,7 @@ public class GatewayCacheService {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 registry.markFailure(node.nodeId(), error.getClass().getSimpleName());
                 sawFailure = true;
+                repairNodes.add(node.nodeId());
             }
         }
         if (sawFailure) throw new ApiException(503, "NO_HEALTHY_NODES", "Could not verify the key across healthy cache nodes");
@@ -174,7 +193,11 @@ public class GatewayCacheService {
                 failed.add(owner.nodeId());
             }
         }
-        if (!failed.isEmpty()) throw replicationFailure(owners, succeeded, failed);
+        if (!failed.isEmpty()) {
+            repairQueue.enqueue(key, "DELETE", null, null, Set.copyOf(failed));
+            throw replicationFailure(owners, succeeded, failed);
+        }
+        repairQueue.clear(key);
         if (properties.getReplicationFactor() > 1) replicationMetrics.recordWriteSuccess();
         return new OperationResult(200, Map.of("key", key, "deleted", deleted,
                 "nodeId", primary.nodeId(), "requestId", requestId));
@@ -192,6 +215,57 @@ public class GatewayCacheService {
                     Map.of("replicationFactor", factor, "unavailableNodeIds", unavailable));
         }
         return owners;
+    }
+
+    @Scheduled(fixedDelayString = "${cachegrid.replica-repair-interval-ms:5000}")
+    public void repairPendingReplicas() {
+        for (ReplicaRepairQueue.PendingRepair repair : repairQueue.pending()) {
+            synchronized (keyLock(repair.key())) {
+                if (!repairQueue.isCurrent(repair)) continue;
+                for (String nodeId : repair.nodeIds()) {
+                    NodeRegistry.NodeState node = registry.find(nodeId);
+                    if (node == null || !node.isHealthy()) continue;
+                    String method = repair.method();
+                    Object payload = null;
+                    if ("PUT".equals(method)) {
+                        double remainingTtl = repair.ttlSeconds() == null ? 0
+                                : repair.ttlSeconds() - Duration.between(repair.createdAt(), Instant.now()).toMillis() / 1000.0;
+                        if (repair.ttlSeconds() != null && remainingTtl <= 0) {
+                            method = "DELETE";
+                        } else {
+                            Map<String, Object> value = new LinkedHashMap<>();
+                            value.put("value", repair.value());
+                            if (repair.ttlSeconds() != null) value.put("ttlSeconds", remainingTtl);
+                            payload = value;
+                        }
+                    }
+                    try {
+                        NodeResponse response = forward(node, method, cachePath(repair.key()), payload,
+                                "replica-repair-" + repair.operationId());
+                        boolean completed = "PUT".equals(method)
+                                ? response.status() >= 200 && response.status() < 300
+                                : response.status() == 204 || response.status() == 404;
+                        if (completed) repairQueue.repaired(repair.key(), repair.operationId(), nodeId);
+                        else if (response.status() >= 500) {
+                            registry.markFailure(nodeId, "replica repair returned " + response.status());
+                        }
+                    } catch (IOException | InterruptedException error) {
+                        if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+                        registry.markFailure(nodeId, error.getClass().getSimpleName());
+                    }
+                }
+            }
+        }
+    }
+
+    private static Double remainingTtl(JsonNode entry) {
+        JsonNode expiry = entry == null ? null : entry.get("expiresAt");
+        if (expiry == null || expiry.isNull()) return null;
+        try {
+            return Math.max(0, Duration.between(Instant.now(), Instant.parse(expiry.asString())).toMillis() / 1000.0);
+        } catch (RuntimeException error) {
+            return null;
+        }
     }
 
     private ApiException replicationFailure(List<NodeRegistry.NodeState> owners,

@@ -39,8 +39,11 @@ and `ALERT_*` settings through the environment. Build each image from this
 directory with `docker build -f cache-node/Dockerfile .` or
 `docker build -f gateway-service/Dockerfile .`.
 
-Replication does not automatically repair writes missed by a node while it was
-down. Rate-limit buckets remain in memory and local to one gateway process.
+The gateway persists partial replica operations in `REPLICA_REPAIR_PERSISTENCE_PATH`
+and retries them when the target node is healthy. Reads that find a replica copy
+also queue repair for missing owners. This queue is local to one gateway and
+does not perform full-cluster inventory or rebalance after membership changes.
+Rate-limit buckets remain in memory and local to one gateway process.
 Recommendation lifecycle state is stored atomically at
 `RECOMMENDATION_PERSISTENCE_PATH` (default `data/recommendations.json`); Compose
 mounts this under the `gateway-state` volume. This is local durability, not

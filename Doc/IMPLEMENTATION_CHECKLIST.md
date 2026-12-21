@@ -24,8 +24,9 @@ verification.
 - [x] Compose launcher for three independent Java nodes and one gateway
 - [x] Synchronous replicated writes and replica read fallback
 - [x] Replication status, partial-write reporting and persistence across restarts
-- [~] Recovery: persisted local copies survive restart, but missed writes are not
-  replayed and there is no automatic replica repair or rebalance
+- [~] Gateway persists partial replica operations and retries them after the
+  target node is healthy; reads from a surviving copy also queue read repair.
+  Full-cluster reconciliation and ownership rebalance are not implemented.
 - [ ] Replication fault and recovery acceptance criteria verified
 
 ## Rate limiting and observability
@@ -80,9 +81,9 @@ current backlog; older sprint entries are historical planning notes.
   service, and dashboard health endpoints plus one cache put/get/delete flow.
 
 ### P1 — Runtime recovery and state
-- [ ] Repair or resynchronize replica copies after a node returns. Define how
-  concurrent writes, stale copies, and partial writes are resolved before
-  enabling automatic repair.
+- [~] Persist and retry partial writes/deletes and repair a missing replica
+  after fallback reads. Full-cluster reconciliation, node membership changes,
+  and multi-gateway coordination remain.
 - [ ] Share rate-limit bucket state between gateway replicas, or explicitly
   keep the supported deployment at one gateway until a backing store is chosen.
 - [x] Persist gateway recommendation lifecycle in an atomic local snapshot;
@@ -99,8 +100,10 @@ current backlog; older sprint entries are historical planning notes.
   results before making performance or recovery guarantees.
 
 ### Current limitations
-- Replica writes are synchronous, but a write that reaches only some owners
-  can leave divergent copies; the gateway reports this and does not repair it.
+- Replica writes are synchronous. If an operation reaches only some owners,
+  the gateway persists a repair task and retries when the failed node is
+  healthy. The repair queue is local to one gateway, and there is no complete
+  inventory scan or rebalance when cluster membership changes.
 - Rate-limit buckets and event histories are in-process memory. Recommendation
   and investigation history persist to separate local snapshots but are not
   shared across replicas. Node cache snapshots are local to each node.
