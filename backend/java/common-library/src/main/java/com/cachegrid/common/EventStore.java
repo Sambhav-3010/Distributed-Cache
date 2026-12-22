@@ -1,6 +1,11 @@
 package com.cachegrid.common;
 
 import java.time.Instant;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,8 +15,10 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class EventStore {
@@ -20,9 +27,22 @@ public class EventStore {
     private final ArrayDeque<EventRecord> events = new ArrayDeque<>();
     private final CopyOnWriteArrayList<Consumer<EventRecord>> listeners = new CopyOnWriteArrayList<>();
     private final int limit;
+    private final Path persistencePath;
+    private final JsonMapper jsonMapper;
 
-    public EventStore(@Value("${cachegrid.event-history-limit:500}") int limit) {
+    @Autowired
+    public EventStore(@Value("${cachegrid.event-history-limit:500}") int limit,
+            @Value("${cachegrid.event-persistence-path:}") String path, JsonMapper jsonMapper) {
         this.limit = Math.max(1, Math.min(limit, 2_000));
+        this.persistencePath = path == null || path.isBlank() ? null : Path.of(path);
+        this.jsonMapper = jsonMapper;
+        restore();
+    }
+
+    public EventStore(int limit) {
+        this.limit = Math.max(1, Math.min(limit, 2_000));
+        this.persistencePath = null;
+        this.jsonMapper = null;
     }
 
     public EventRecord add(String eventType, String severity, String source, String nodeId,
@@ -34,6 +54,7 @@ public class EventStore {
         synchronized (events) {
             events.addFirst(event);
             while (events.size() > limit) events.removeLast();
+            persist();
         }
         for (Consumer<EventRecord> listener : listeners) {
             try { listener.accept(event); } catch (RuntimeException ignored) { }
@@ -84,6 +105,43 @@ public class EventStore {
         }
         return bound(value.toString(), 300);
     }
+
+    private void restore() {
+        if (persistencePath == null || !Files.exists(persistencePath)) return;
+        try {
+            Snapshot snapshot = jsonMapper.readValue(persistencePath.toFile(), Snapshot.class);
+            if (snapshot.version() != 1 || snapshot.events() == null) {
+                throw new IOException("unsupported event snapshot format");
+            }
+            synchronized (events) {
+                snapshot.events().stream().limit(limit).forEach(events::addLast);
+            }
+        } catch (IOException | RuntimeException error) {
+            throw new IllegalStateException("Unable to restore event history: " + persistencePath, error);
+        }
+    }
+
+    private void persist() {
+        if (persistencePath == null) return;
+        Path temporary = persistencePath.resolveSibling(
+                persistencePath.getFileName() + "." + UUID.randomUUID() + ".tmp");
+        try {
+            Path parent = persistencePath.getParent();
+            if (parent != null) Files.createDirectories(parent);
+            jsonMapper.writeValue(temporary.toFile(), new Snapshot(1, List.copyOf(events)));
+            try {
+                Files.move(temporary, persistencePath, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, persistencePath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException error) {
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
+            throw new IllegalStateException("Unable to persist event history: " + persistencePath, error);
+        }
+    }
+
+    private record Snapshot(int version, List<EventRecord> events) { }
 
     private static String validSeverity(String severity) {
         String value = severity == null ? "INFO" : severity.toUpperCase(Locale.ROOT);
