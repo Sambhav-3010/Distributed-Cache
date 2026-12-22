@@ -46,17 +46,23 @@ process-local map. Cache operations are synchronized and deterministic; no
 shared mutable global state is exposed across processes.
 
 ## Communication
-Services communicate over HTTP/JSON. The gateway exposes SSE for events; a
-broker is deferred until event volume, durability or multiple consumers justify it.
+Services communicate over HTTP/JSON. The gateway exposes SSE for events. Redis
+stores shared rate-limit policy, buckets and counters when gateways are
+configured for Redis mode; local development defaults to in-process buckets.
 
 ## Failure boundaries
 - AI outage must not affect cache requests.
 - Model timeout must not block cache operations.
 - Missing metrics produce “insufficient evidence.”
-- Node restart restores its local snapshot when persistence is configured; missed
-  replica writes are not automatically repaired.
+- Node restart restores its local snapshot when persistence is configured.
+- Partial replica writes/deletes are stored by the gateway and retried when the
+  target becomes healthy; a read from a surviving replica queues a repair.
+  Repair state is local to one gateway and does not scan or rebalance the full
+  cluster after membership changes.
 - If no nodes are healthy, return a clear `503`.
 - Approved changes pass gateway validation and are recorded as bounded events.
+  Operator credentials can be required for policy updates and recommendation
+  review/apply. Compose persists sanitized event history to local volumes.
 
 ## Security boundaries
-AI tools may call specific read-only telemetry APIs. Never grant arbitrary shell, unrestricted SQL, arbitrary URL-fetch or direct mutation access. Treat event text and telemetry as untrusted data.
+AI tools may call specific read-only telemetry APIs. Never grant arbitrary shell, unrestricted SQL, arbitrary URL-fetch or direct mutation access. Treat event text and telemetry as untrusted data. The optional public Compose overlay requires an operator credential map and places Caddy in front of loopback-bound application services for TLS termination.

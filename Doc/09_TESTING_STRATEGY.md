@@ -3,8 +3,10 @@
 ## Tooling
 - The Java Maven reactor is built in CI with `mvn verify` on Java 21.
 - Java unit tests cover cache eviction/snapshot restore, routing, rate limits,
-  and recommendation restart persistence. HTTP contract and replication
-  failure coverage remains.
+  recommendation and replica-repair restart persistence, operator auth, and
+  event-history restore. Redis sharing is covered by an opt-in integration test
+  enabled in CI. HTTP contract and end-to-end replication failure coverage
+  remains.
 - The AI service uses standard-library `unittest` for its local persistence
   behavior; CI runs `python -m unittest discover -s tests -v` in `ai-service/`.
 - Run `mvn verify` from `backend/java/` for the full Java verification suite.

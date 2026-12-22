@@ -203,8 +203,8 @@ curl "http://localhost:8001/api/v1/ai/evidence?from=2026-10-22T10:00:00Z"
 docker compose up --build
 ```
 
-Compose starts three independent cache nodes, the gateway, the AI evidence
-service, and the dashboard. The gateway waits for all cache nodes to pass
+Compose starts Redis, three independent cache nodes, the gateway, the AI evidence
+service, and the dashboard. The gateway waits for Redis and all cache nodes to pass
 health checks; the AI service and dashboard wait for their upstream services.
 The local endpoints are `http://localhost:3000` (dashboard),
 `http://localhost:8001` (gateway), `http://localhost:8010` (AI service),
@@ -232,7 +232,23 @@ Inspect replication health at
 The gateway stores recommendation approval/apply state and pending replica
 repairs in the `gateway-state` volume. Redis rate-limit state and AI
 investigation history use their own volumes. `docker compose down -v` removes
-these state volumes along with cache snapshots.
+these state volumes along with cache snapshots. Gateway and cache-node bounded
+event histories also persist in their service volumes, including operator
+policy and recommendation actions.
+
+Compose publishes application ports only on loopback. For a public HTTPS edge,
+provide a real `PUBLIC_HOSTNAME`, create the ignored
+`secrets/operator-api-keys.json` file from your secret manager, and set
+`OPERATOR_API_KEYS_FILE` in `.env`, then run:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.public.yml --profile public-edge up --build
+```
+
+The public overlay requires operator auth and both deployment values. Caddy
+obtains and renews the certificate for the configured hostname. The dashboard
+has an operator credential field; gateway audit events use the mapped operator
+ID.
 
 ## Documentation
 

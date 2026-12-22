@@ -1,6 +1,6 @@
 # CacheGrid Implementation Checklist
 
-Progress audit: 2026-12-21. `[x]` means implementation is present in the
+Progress audit: 2026-12-22. `[x]` means implementation is present in the
 repository; `[~]` means partial; `[ ]` means not implemented. Checked items
 describe code presence; they do not imply successful build or behavior
 verification.
@@ -49,19 +49,24 @@ verification.
 ## AI operations
 - [x] Python/FastAPI service, typed evidence schema and health endpoint
 - [~] Bounded evidence client and optional model client with strict schema/citation checks; provider runtime and evaluation remain unverified
-- [~] One-shot anomaly alert investigation with evidence references; persistence, incident timeline and evaluation fixtures remain
-- [~] Allowlisted in-memory rate-limit recommendations with model generation and pending/approved/rejected/applied lifecycle; persistence and identity authorization remain
+- [~] Evidence-linked anomaly investigations with bounded local persistence;
+  incident timeline and evaluation fixtures remain
+- [~] Allowlisted model-generated rate-limit recommendations with a complete
+  review lifecycle and local persistence; shared lifecycle storage across
+  gateways and model evaluation remain
 - [x] Java gateway validates and revalidates proposals, applies approved values and records lifecycle events
 
 ## Delivery and verification
 - [x] Cache-node and gateway Dockerfiles; Compose runs a three-node replicated cluster
 - [x] Per-node persistent Docker volumes and readiness health checks
 - [x] Compose includes gateway, three cache nodes, AI evidence service and frontend
-- [x] Frontend lint and production build pass locally on 2026-12-21
+- [x] Frontend lint and production build pass locally on 2026-12-22
 - [x] CI workflow is configured for Java, frontend and AI checks (workflow run not verified)
 - [ ] End-to-end demo and measured workload/failure scenarios
 - [ ] Run the test suites and verify a clean-checkout setup
-- [ ] Authentication, TLS, secret management and durable audit storage for public deployment
+- [~] Operator authentication, optional Caddy TLS edge and bounded persistent
+  event audit are implemented; external secret management, tamper-resistant
+  audit storage and runtime deployment verification remain
 
 ## Remaining work, in priority order
 
@@ -93,10 +98,13 @@ current backlog; older sprint entries are historical planning notes.
   Compose mounts a dedicated AI state volume.
 
 ### P2 — Public deployment safeguards
-- [ ] Add authenticated operator identity and authorization for policy changes,
-  recommendation approval, and apply operations.
-- [ ] Add TLS and managed secrets for deployed services, and durable audit
-  storage for operator actions.
+- [x] Gateway supports mapped operator credentials for policy changes,
+  recommendation review and apply; the mapped identity is recorded with events.
+- [x] Public Compose overlay forces operator auth and requires a hostname and
+  read-only Docker secret with identity-to-credential map; Caddy terminates TLS.
+- [~] Compose persists sanitized bounded event history, including operator
+  action records, to service volumes. External tamper-resistant audit storage
+  and secret-manager integration remain deployment tasks.
 - [ ] Add repeatable end-to-end failure and workload scenarios with measured
   results before making performance or recovery guarantees.
 
@@ -105,14 +113,17 @@ current backlog; older sprint entries are historical planning notes.
   the gateway persists a repair task and retries when the failed node is
   healthy. The repair queue is local to one gateway, and there is no complete
   inventory scan or rebalance when cluster membership changes.
-- Event histories are in-process memory. Recommendation
-  and investigation history persist to separate local snapshots but are not
-  shared across replicas. Rate-limit state is shared through Redis in Compose.
+- In Compose, bounded event histories persist to local service volumes.
+  Recommendation and investigation history use separate local snapshots and
+  are not shared across replicas. Rate-limit state is shared through Redis.
   Node cache snapshots are local to each node.
-- Java unit tests now cover cache eviction/snapshot restore, router selection,
-  token-bucket limits, and recommendation restart persistence. They have not
-  been executed in this environment; Java API and replication failure coverage
-  remains. CI configuration exists, but a successful workflow run and
-  clean-checkout runtime have not been verified in this audit.
-- Authentication, authorization, TLS, and durable operator audit are not
-  implemented; do not expose the current services as a public deployment.
+- Java unit tests cover cache eviction/snapshot restore, router selection,
+  token-bucket limits, recommendation/repair persistence, operator auth, and
+  event-history restore. A Redis integration test is enabled in CI. These tests
+  have not been executed in this environment; HTTP contract and full replication
+  failure coverage remains. CI configuration exists, but a successful workflow
+  run and clean-checkout runtime have not been verified in this audit.
+- Operator auth and a Caddy TLS edge are configured for the public Compose
+  overlay; secret-manager integration and external tamper-resistant audit
+  remain. TLS issuance and deployment identity credentials have not been
+  runtime-verified.

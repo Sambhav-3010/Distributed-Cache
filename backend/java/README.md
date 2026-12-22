@@ -46,6 +46,20 @@ does not perform full-cluster inventory or rebalance after membership changes.
 Rate-limit buckets use Redis when `RATE_LIMIT_STORE=redis`; the Compose stack
 uses this mode and persists Redis state in `redis-state`. Individual gateway
 startup defaults to the existing in-memory bucket store.
+Sensitive policy and recommendation actions can require operator credentials.
+Configure `OPERATOR_AUTH_REQUIRED=true` and `OPERATOR_API_KEYS` as a JSON map
+from operator IDs to credentials. The dashboard keeps credentials only in the
+current browser tab's session storage; the gateway records the mapped operator
+ID with policy and recommendation review events.
+Compose binds application ports to loopback. Its optional `public-edge` profile
+runs Caddy on ports 80 and 443 and automatically manages TLS for
+`PUBLIC_HOSTNAME`. It requires a read-only Docker secret file containing a JSON
+map of operator IDs to credentials. Populate the ignored source file through
+your deployment secret manager; the gateway records the mapped ID with policy
+and recommendation review events.
+In Compose, node and gateway event histories are persisted as bounded snapshots
+under their respective service data volumes. These files survive container
+restarts but are not an external tamper-resistant audit service.
 The Redis sharing integration test is opt-in with
 `-Dcachegrid.redis.integration-tests=true`; CI starts Redis and enables it.
 Recommendation lifecycle state is stored atomically at

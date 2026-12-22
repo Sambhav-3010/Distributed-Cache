@@ -35,8 +35,9 @@ services:
       PORT: 8000
       CACHE_NODE_ID: node-1
       CACHE_PERSISTENCE_PATH: /data/cache.json
+      EVENT_PERSISTENCE_PATH: /data/events.json
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - cache-node-1-data:/data
 
@@ -46,8 +47,9 @@ services:
       PORT: 8000
       CACHE_NODE_ID: node-2
       CACHE_PERSISTENCE_PATH: /data/cache.json
+      EVENT_PERSISTENCE_PATH: /data/events.json
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"
     volumes:
       - cache-node-2-data:/data
 
@@ -57,8 +59,9 @@ services:
       PORT: 8000
       CACHE_NODE_ID: node-3
       CACHE_PERSISTENCE_PATH: /data/cache.json
+      EVENT_PERSISTENCE_PATH: /data/events.json
     ports:
-      - "8003:8000"
+      - "127.0.0.1:8003:8000"
     volumes:
       - cache-node-3-data:/data
 
@@ -71,9 +74,13 @@ services:
       CLUSTER_ID: cachegrid-local
       REPLICATION_FACTOR: 2
       RECOMMENDATION_PERSISTENCE_PATH: /data/recommendations.json
+      EVENT_PERSISTENCE_PATH: /data/events.json
       CACHE_NODES: node-1=http://cache-node-1:8000,node-2=http://cache-node-2:8000,node-3=http://cache-node-3:8000
       RATE_LIMIT_STORE: redis
       REDIS_HOST: redis
+      OPERATOR_AUTH_REQUIRED: ${OPERATOR_AUTH_REQUIRED:-false}
+      OPERATOR_API_KEYS: ${OPERATOR_API_KEYS:-}
+      OPERATOR_API_KEYS_FILE: ${OPERATOR_API_KEYS_FILE:-}
     depends_on:
       cache-node-1:
         condition: service_healthy
@@ -84,7 +91,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     volumes:
       - gateway-state:/data
     restart: unless-stopped
@@ -117,7 +124,7 @@ services:
       gateway:
         condition: service_healthy
     ports:
-      - "8010:8010"
+      - "127.0.0.1:8010:8010"
     volumes:
       - ai-state:/data
     restart: unless-stopped
@@ -144,10 +151,30 @@ services:
       ai-service:
         condition: service_healthy
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["public-edge"]
+    environment:
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_started
     restart: unless-stopped
 
 volumes:
+  caddy-data:
+  caddy-config:
   redis-state:
   gateway-state:
   ai-state:

@@ -3,14 +3,14 @@
 ## Ownership
 | Data | Owner | Initial storage | Later option |
 |---|---|---|---|
-| Cache entries | Cache node | In-memory | Replication/persistence if justified |
+| Cache entries | Cache node | In-memory with optional local snapshot | Replica repair and membership rebalance |
 | Node membership | Router | Config/in-memory | Shared registry if needed |
-| Rate-limit buckets | Rate limiter | In-memory | Shared store for global limits |
+| Rate-limit buckets | Rate limiter | In-memory locally; Redis in Compose | Shared Redis for gateway replicas |
 | Metrics | Node/gateway | Counters/health endpoint | Prometheus |
-| Recent events | Monitoring | Bounded memory | Database/broker |
-| AI investigations | AI service | Memory prototype | PostgreSQL |
-| Recommendation/audit | Java gateway validates and records; Python proposes | In-memory bounded state | Durable audit store |
-| Secrets | Deployment environment | Environment variables | Secret manager |
+| Recent events | Monitoring | Bounded in-memory history with optional atomic local snapshot | External tamper-resistant audit storage |
+| AI investigations | AI service | Bounded atomic local JSON snapshot | Shared database for AI replicas |
+| Recommendation/audit | Java gateway validates and records; Python proposes | Bounded atomic local recommendation snapshot and event history | Shared database and external audit service |
+| Operator credentials | Gateway | Per-operator JSON map from a Docker secret file | Deployment secret manager |
 
 ## Core DTOs
 - **Cache entry:** key, value, createdAt, lastAccessedAt, expiresAt, frequency, optional approximateSize.
@@ -32,11 +32,14 @@ CACHE_EVICTION_POLICY=LRU
 ```
 
 Spring configuration binds environment variables through `application.yml` and
-typed configuration properties. Keep configuration in the application
+typed configuration properties. `RATE_LIMIT_STORE=redis` enables shared
+gateway buckets and counters. `OPERATOR_AUTH_REQUIRED=true` requires a JSON
+operator credential map from `OPERATOR_API_KEYS` or `OPERATOR_API_KEYS_FILE`.
+Keep configuration in the application
 properties classes rather than reading environment values throughout services.
 Do not expose debug or metrics endpoints publicly without protection.
 
 ## Environment variables
-`PORT`, `CACHE_NODE_ID`, `CACHE_NODE_URLS`, `CACHE_CAPACITY`, `CACHE_DEFAULT_TTL_SECONDS`, `CACHE_EVICTION_POLICY`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_REQUEST_TIMEOUT_SECONDS`, `FRONTEND_API_BASE_URL`.
+`PORT`, `CACHE_NODE_ID`, `CACHE_NODES`, `CACHE_CAPACITY`, `CACHE_DEFAULT_TTL_SECONDS`, `CACHE_EVICTION_POLICY`, `RATE_LIMIT_STORE`, `REDIS_HOST`, `OPERATOR_AUTH_REQUIRED`, `OPERATOR_API_KEYS_FILE`, `EVENT_PERSISTENCE_PATH`, `REPLICA_REPAIR_PERSISTENCE_PATH`, `CACHEGRID_INVESTIGATION_STORE_PATH`, and the `CACHEGRID_AI_*` model variables.
 
 Commit `.env.example` with placeholders, never real credentials. Bound event/investigation retention, avoid raw values in logs/prompts and define retention before persistent incident storage.

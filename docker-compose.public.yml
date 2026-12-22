@@ -1,0 +1,16 @@
+services:
+  gateway:
+    environment:
+      OPERATOR_AUTH_REQUIRED: "true"
+      OPERATOR_API_KEYS: ""
+      OPERATOR_API_KEYS_FILE: /run/secrets/operator_api_keys
+    secrets:
+      - operator_api_keys
+
+  caddy:
+    environment:
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:?Set PUBLIC_HOSTNAME to a domain resolving to this host}
+
+secrets:
+  operator_api_keys:
+    file: ${OPERATOR_API_KEYS_FILE:?Set OPERATOR_API_KEYS_FILE to a local Docker secret source file}
