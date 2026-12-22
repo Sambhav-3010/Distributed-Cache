@@ -33,8 +33,13 @@ cachegrid:
   replica-repair-interval-ms: ${REPLICA_REPAIR_INTERVAL_MS:5000}
   rate-limit-store: ${RATE_LIMIT_STORE:local}
   rate-limit-redis-prefix: ${RATE_LIMIT_REDIS_PREFIX:cachegrid}
+  operator-auth-required: ${OPERATOR_AUTH_REQUIRED:false}
+  operator-api-keys: ${OPERATOR_API_KEYS:}
+  operator-api-keys-file: ${OPERATOR_API_KEYS_FILE:}
   rate-limit-capacity: ${RATE_LIMIT_CAPACITY:60}
   rate-limit-refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:1}
+  event-history-limit: ${EVENT_HISTORY_LIMIT:500}
+  event-persistence-path: ${EVENT_PERSISTENCE_PATH:}
   alert-interval-ms: ${ALERT_INTERVAL_MS:10000}
   alert-minimum-samples: ${ALERT_MIN_SAMPLES:20}
   alert-minimum-hit-rate-percent: ${ALERT_MIN_HIT_RATE_PERCENT:50}

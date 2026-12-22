@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -43,9 +44,12 @@ public class RateLimitController {
     @PutMapping("/policies/default")
     public Map<String, Object> update(@Valid @RequestBody PolicyUpdate update, HttpServletRequest request) {
         Map<String, Object> policy = limiter.updatePolicy(update.capacity(), update.refillPerSecond());
+        Map<String, Object> audit = new LinkedHashMap<>(policy);
+        Object operatorId = request.getAttribute(OperatorAuthorizationInterceptor.OPERATOR_ID_ATTRIBUTE);
+        if (operatorId != null) audit.put("operatorId", operatorId.toString());
         events.add("RATE_LIMIT_POLICY_UPDATED", "INFO", "gateway-rate-limits", null,
                 request.getAttribute(RequestIdFilter.ATTRIBUTE).toString(),
-                "The gateway rate-limit policy was updated", policy);
+                "The gateway rate-limit policy was updated", audit);
         return Map.of("policy", policy,
                 "requestId", request.getAttribute(RequestIdFilter.ATTRIBUTE));
     }

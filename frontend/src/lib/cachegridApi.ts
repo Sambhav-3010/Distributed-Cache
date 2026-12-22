@@ -82,9 +82,19 @@ export type Recommendation = {
 }
 
 async function request<T>(path: string, init?: RequestInit, baseUrl = API_BASE): Promise<T> {
+  const operatorAction = baseUrl === API_BASE && (
+    path === '/rate-limits/policies/default'
+    || /^\/recommendations\/[^/]+\/(approve|reject|apply)$/.test(path)
+  )
+  const operatorCredential = operatorAction ? sessionStorage.getItem('cachegrid.operatorCredential') : null
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}), ...init?.headers },
+    headers: {
+      accept: 'application/json',
+      ...(init?.body ? { 'content-type': 'application/json' } : {}),
+      ...(operatorCredential ? { authorization: `Bearer ${operatorCredential}` } : {}),
+      ...init?.headers,
+    },
   })
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`

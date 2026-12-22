@@ -5,6 +5,7 @@ import { RateLimitPolicyPanel } from './components/RateLimitPolicyPanel'
 import { TopologyPanel } from './components/TopologyPanel'
 import { AIOperationsPanel } from './components/AIOperationsPanel'
 import { RecommendationsPanel } from './components/RecommendationsPanel'
+import { OperatorAccessPanel } from './components/OperatorAccessPanel'
 
 const REFRESH_MS = 5_000
 const MAX_HISTORY_POINTS = 72
@@ -342,6 +343,8 @@ function App() {
             policy={data?.metrics.rateLimits.policy ?? null}
             onUpdated={() => refresh(true)}
           />
+
+          <OperatorAccessPanel />
 
           <AIOperationsPanel />
 

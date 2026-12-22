@@ -35,14 +35,14 @@ public class RecommendationsController {
     public Map<String, Object> approve(@PathVariable String recommendationId,
             @RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
         return withRequestId(recommendations.approve(recommendationId,
-                reviewer(body), requestId(request)), requestId(request));
+                reviewer(body, request), requestId(request)), requestId(request));
     }
 
     @PostMapping("/{recommendationId}/reject")
     public Map<String, Object> reject(@PathVariable String recommendationId,
             @RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
         return withRequestId(recommendations.reject(recommendationId,
-                reviewer(body), requestId(request)), requestId(request));
+                reviewer(body, request), requestId(request)), requestId(request));
     }
 
     @PostMapping("/{recommendationId}/apply")
@@ -50,7 +50,9 @@ public class RecommendationsController {
         return withRequestId(recommendations.apply(recommendationId, requestId(request)), requestId(request));
     }
 
-    private static String reviewer(Map<String, Object> body) {
+    private static String reviewer(Map<String, Object> body, HttpServletRequest request) {
+        Object authenticated = request.getAttribute(OperatorAuthorizationInterceptor.OPERATOR_ID_ATTRIBUTE);
+        if (authenticated instanceof String operatorId) return operatorId;
         Object value = body == null ? null : body.get("reviewer");
         return value instanceof String name ? name : "operator";
     }

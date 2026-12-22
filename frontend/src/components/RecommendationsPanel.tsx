@@ -90,7 +90,7 @@ export function RecommendationsPanel() {
             <option value={15}>15 minutes</option><option value={60}>1 hour</option><option value={240}>4 hours</option><option value={1440}>24 hours</option>
           </select>
         </label>
-        <label className="grid gap-1.5 text-[10px] font-semibold tracking-wider text-slate-400">REVIEWER
+        <label className="grid gap-1.5 text-[10px] font-semibold tracking-wider text-slate-400">REVIEWER <span className="font-normal tracking-normal text-slate-500">(local mode only)</span>
           <input className="min-h-10 rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-2 focus:outline-emerald-400" value={reviewer} maxLength={80} onChange={(event) => setReviewer(event.target.value)} placeholder="Your name" disabled={busyId !== ''} />
         </label>
         <button className="min-h-10 rounded-md bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:cursor-wait disabled:opacity-60" type="button" onClick={() => void generate()} disabled={creating}>{creating ? 'Reviewing telemetry…' : 'Generate proposal'}</button>

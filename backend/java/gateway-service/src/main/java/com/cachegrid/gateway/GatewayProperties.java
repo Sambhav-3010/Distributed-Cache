@@ -16,6 +16,9 @@ public class GatewayProperties {
     private int replicaRepairIntervalMs = 5_000;
     private String rateLimitStore = "local";
     private String rateLimitRedisPrefix = "cachegrid";
+    private boolean operatorAuthRequired;
+    private String operatorApiKeys = "";
+    private String operatorApiKeysFile = "";
 
     public String getClusterId() {
         return clusterId;
@@ -111,5 +114,29 @@ public class GatewayProperties {
 
     public void setRateLimitRedisPrefix(String rateLimitRedisPrefix) {
         this.rateLimitRedisPrefix = rateLimitRedisPrefix;
+    }
+
+    public boolean isOperatorAuthRequired() {
+        return operatorAuthRequired;
+    }
+
+    public void setOperatorAuthRequired(boolean operatorAuthRequired) {
+        this.operatorAuthRequired = operatorAuthRequired;
+    }
+
+    public String getOperatorApiKeys() {
+        return operatorApiKeys;
+    }
+
+    public void setOperatorApiKeys(String operatorApiKeys) {
+        this.operatorApiKeys = operatorApiKeys;
+    }
+
+    public String getOperatorApiKeysFile() {
+        return operatorApiKeysFile;
+    }
+
+    public void setOperatorApiKeysFile(String operatorApiKeysFile) {
+        this.operatorApiKeysFile = operatorApiKeysFile;
     }
 }
